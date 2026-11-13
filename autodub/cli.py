@@ -217,6 +217,21 @@ def _cmd_dub(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_partner_inventory(args: argparse.Namespace) -> int:
+    """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
+    from autodub.partner_video_inventory import write_inventory
+
+    try:
+        write_inventory(args.directory, args.output)
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)},
+                         ensure_ascii=False))
+        return 1
+    print(json.dumps({"status": "completed", "inventory": args.output},
+                     ensure_ascii=False))
+    return 0
+
+
 def _cmd_shot_benchmark(args: argparse.Namespace) -> int:
     """Chạy rea-video trên manifest đã được người dùng gán nhãn."""
     from autodub.rea_video_adapter import ReaVideoUnavailable, analyze, load_breakdown
@@ -717,6 +732,14 @@ def build_parser() -> argparse.ArgumentParser:
     shot_benchmark.add_argument("--min-precision", type=float, default=0.90)
     shot_benchmark.add_argument("--min-recall", type=float, default=0.90)
     shot_benchmark.set_defaults(func=_cmd_shot_benchmark)
+
+    partner_inventory = sub.add_parser(
+        "partner-inventory", help="Kiểm kê hash/metadata video đối tác tại máy")
+    partner_inventory.add_argument("--directory", required=True,
+                                   help="Thư mục inbox video đối tác")
+    partner_inventory.add_argument("--output", required=True,
+                                   help="Tệp inventory JSON; không đặt trong inbox")
+    partner_inventory.set_defaults(func=_cmd_partner_inventory)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "

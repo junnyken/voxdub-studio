@@ -47,8 +47,13 @@ linkdouyin.txt
 voices/custom/
 voices/*.wav
 
-# OS / editor
-.DS_Store
+# Video đối tác cho benchmark — dữ liệu ngoài Git, không được commit
+/benchmarks/partner-videos/inbox/*
+/benchmarks/partner-videos/quarantine/*
+/benchmarks/partner-videos/accepted/*
+!/benchmarks/partner-videos/inbox/.gitkeep
+!/benchmarks/partner-videos/quarantine/.gitkeep
+!/benchmarks/partner-videos/accepted/.gitkeep
 Thumbs.db
 .vscode/
 .idea/
