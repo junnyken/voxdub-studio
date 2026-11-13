@@ -253,7 +253,13 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### Phase 1 + S1: shot mapping và phân tích cấu trúc kịch bản
+### S2: phân loại công thức và Product Brief
+
+Dùng `script-formula` để phân loại cấu trúc từ `script_analysis.json`. Dùng
+[product-brief.example.json](benchmarks/product-brief.example.json) làm mẫu input
+cho giai đoạn sinh kịch bản; hệ thống bắt buộc có proof points và forbidden claims,
+không tự bịa thông tin sản phẩm.
+
 
 Trạng thái chi tiết: [docs/PHASE1_S1_STATUS.md](docs/PHASE1_S1_STATUS.md).
 

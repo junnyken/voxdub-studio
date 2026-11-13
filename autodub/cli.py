@@ -244,6 +244,25 @@ def _cmd_script_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_script_formula(args: argparse.Namespace) -> int:
+    """Phân loại công thức kịch bản từ script_analysis.json."""
+    from autodub.script_formula import classify_report
+
+    try:
+        with open(args.input, encoding="utf-8") as handle:
+            report = json.load(handle)
+        formula = classify_report(report)
+        with open(args.output, "w", encoding="utf-8") as handle:
+            json.dump(formula, handle, ensure_ascii=False, indent=2)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
+        return 1
+    print(json.dumps({"status": "completed", "output": args.output,
+                      "formula": formula["formula"],
+                      "confidence": formula["confidence"]}, ensure_ascii=False))
+    return 0
+
+
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
     """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
     from autodub.partner_video_inventory import write_inventory
@@ -777,6 +796,12 @@ def build_parser() -> argparse.ArgumentParser:
     script_analyze.add_argument("--output", required=True,
                                 help="script_analysis.json")
     script_analyze.set_defaults(func=_cmd_script_analyze)
+
+    script_formula = sub.add_parser(
+        "script-formula", help="Phân loại công thức kịch bản từ script_analysis.json")
+    script_formula.add_argument("--input", required=True)
+    script_formula.add_argument("--output", required=True)
+    script_formula.set_defaults(func=_cmd_script_formula)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "

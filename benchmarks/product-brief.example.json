@@ -1,0 +1,17 @@
+{
+  "product_name": "",
+  "category": "",
+  "target_audience": "",
+  "market": "Việt Nam",
+  "main_problem": "",
+  "key_benefits": [],
+  "proof_points": [],
+  "offer": {"price": "", "promotion": "", "condition": ""},
+  "brand_voice": ["tự nhiên", "dễ hiểu", "không phóng đại"],
+  "desired_video_length_s": 30,
+  "platform": "TikTok",
+  "campaign_goal": "",
+  "cta": "",
+  "forbidden_claims": ["Không bịa số liệu", "Không cam kết chữa bệnh", "Không bịa review"],
+  "available_assets": []
+}

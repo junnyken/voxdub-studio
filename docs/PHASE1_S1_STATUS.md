@@ -76,9 +76,26 @@ bịa claim/sinh kịch bản thương mại. Artifact đầy đủ nằm ngoài
 `/tmp/voidmix-partner-review/s1-with-transcript/` và transcript tại
 `/tmp/voidmix-partner-transcripts/`.
 
-1. Chạy transcript local cho 10 video, giữ artifact riêng từng video.
-2. Chạy lại `script-analyze --transcript` để có vai trò hook/problem/proof/CTA.
-3. Review mẫu trên các video có transcript trước khi mở rộng classifier.
-4. Thêm GUI timeline + mapping review.
-5. Mở S2: phân loại công thức kịch bản và tone.
-6. Mở S3: product brief → sinh 3 script mới, kèm cổng claim/originality.
+## S2 — phân loại công thức kịch bản
+
+Đã thêm `autodub/script_formula.py` và CLI:
+
+```text
+voxdub script-formula --input script_analysis.json --output script_formula.json
+```
+
+Đã chạy trên 10 video đối tác:
+
+- 05, 10: `hook-explanation-cta`, confidence 0.82.
+- 01, 09: `hook-explanation`, confidence 0.68.
+- 02, 03, 07: `demonstration-or-visual-sequence`, confidence 0.45.
+- 04: `direct-message-cta`, confidence 0.58.
+- 06, 08: `timeline_only`, thiếu transcript.
+
+Classifier chỉ mô tả cấu trúc/pacing/role order. Nó cấm tái sử dụng source wording,
+logo, footage, audio, claims và identifiable characters.
+
+Đã thêm [product-brief.example.json](../benchmarks/product-brief.example.json) và
+`autodub/product_brief.py` để kiểm tra input trước khi sang S3. Product brief bắt
+buộc có product, audience, problem, benefits, proof points, campaign goal, CTA và
+forbidden claims; thiếu proof/claim sẽ bị chặn, không tự bịa.
