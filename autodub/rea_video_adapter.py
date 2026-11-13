@@ -15,6 +15,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+from autodub.shot_cache import cached_breakdown, cache_key, store_breakdown
+
+
 class ReaVideoUnavailable(RuntimeError):
     """The optional rea-video CLI is not installed or cannot be started."""
 
@@ -68,7 +71,8 @@ def _breakdown_path(output_dir: str) -> str | None:
 
 def analyze(video_path: str, output_dir: str, *, cli: str | None = None,
             language: str = "vi", no_vlm: bool = True,
-            timeout_s: int = 3600) -> ReaVideoResult:
+            timeout_s: int = 3600, cache_dir: str | None = None,
+            rea_version: str = "unknown") -> ReaVideoResult:
     """Run rea-video's shot analysis without executing shell strings.
 
     ``no_vlm`` defaults to true: analysis stays local/deterministic unless the
@@ -82,6 +86,16 @@ def analyze(video_path: str, output_dir: str, *, cli: str | None = None,
     executable = _find_cli(cli)
     if language not in {"vi", "zh", "en"}:
         raise ValueError("language phải là vi/zh/en")
+    options = {"language": language, "no_vlm": no_vlm}
+    if cache_dir:
+        key = cache_key(video_path, rea_version=rea_version, options=options)
+        cached = cached_breakdown(cache_dir, key)
+        if cached is not None:
+            cache_output = Path(output_dir) / "breakdown.json"
+            cache_output.write_text(json.dumps(cached, ensure_ascii=False, indent=2) + "\n",
+                                    encoding="utf-8")
+            return ReaVideoResult(output_dir, str(cache_output), ("cache", key), 0,
+                                  stdout="rea-video cache hit")
     upstream_language = "zh" if language == "vi" else language
     command = [executable, "decompose", video_path, "-o", output_dir,
                "--lang", upstream_language, "--no-packaging"]
@@ -96,8 +110,15 @@ def analyze(video_path: str, output_dir: str, *, cli: str | None = None,
     except subprocess.TimeoutExpired as exc:
         raise ReaVideoUnavailable(
             f"rea-video quá thời gian {timeout_s}s; output giữ tại {output_dir}") from exc
-    return ReaVideoResult(output_dir, _breakdown_path(output_dir), tuple(command),
-                          proc.returncode, proc.stdout, proc.stderr)
+    result = ReaVideoResult(output_dir, _breakdown_path(output_dir), tuple(command),
+                            proc.returncode, proc.stdout, proc.stderr)
+    if result.ok and cache_dir:
+        try:
+            with open(result.breakdown_json, encoding="utf-8") as handle:
+                store_breakdown(cache_dir, key, json.load(handle))
+        except (OSError, json.JSONDecodeError):
+            pass
+    return result
 
 
 def load_breakdown(result: ReaVideoResult) -> dict:

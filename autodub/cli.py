@@ -217,6 +217,33 @@ def _cmd_dub(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_script_analyze(args: argparse.Namespace) -> int:
+    """Xuất script_analysis.json từ breakdown + transcript tùy chọn."""
+    from autodub.script_analysis import analyze_script
+    from autodub.segment_shot_mapping import build_mapping
+
+    try:
+        with open(args.breakdown, encoding="utf-8") as handle:
+            breakdown = json.load(handle)
+        segments = []
+        if args.transcript:
+            with open(args.transcript, encoding="utf-8") as handle:
+                segments = json.load(handle)
+        analysis = analyze_script(segments, breakdown.get("shots") or [],
+                                 source_path=args.source or args.breakdown)
+        output = {"script_analysis": analysis}
+        if segments:
+            output["segment_shot_mapping"] = build_mapping(segments, breakdown)
+        with open(args.output, "w", encoding="utf-8") as handle:
+            json.dump(output, handle, ensure_ascii=False, indent=2)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
+        return 1
+    print(json.dumps({"status": "completed", "output": args.output,
+                      "transcript_available": bool(segments)}, ensure_ascii=False))
+    return 0
+
+
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
     """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
     from autodub.partner_video_inventory import write_inventory
@@ -740,6 +767,16 @@ def build_parser() -> argparse.ArgumentParser:
     partner_inventory.add_argument("--output", required=True,
                                    help="Tệp inventory JSON; không đặt trong inbox")
     partner_inventory.set_defaults(func=_cmd_partner_inventory)
+
+    script_analyze = sub.add_parser(
+        "script-analyze", help="Phân tích cấu trúc kịch bản từ shot/transcript")
+    script_analyze.add_argument("--breakdown", required=True)
+    script_analyze.add_argument("--transcript", default=None,
+                                help="transcript_original.json hoặc transcript tương thích")
+    script_analyze.add_argument("--source", default=None)
+    script_analyze.add_argument("--output", required=True,
+                                help="script_analysis.json")
+    script_analyze.set_defaults(func=_cmd_script_analyze)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "

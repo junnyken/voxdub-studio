@@ -253,7 +253,22 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### Benchmark shot và auto-sync an toàn
+### Phase 1 + S1: shot mapping và phân tích cấu trúc kịch bản
+
+Trạng thái chi tiết: [docs/PHASE1_S1_STATUS.md](docs/PHASE1_S1_STATUS.md).
+
+Lệnh phân tích cấu trúc từ breakdown và transcript:
+
+```bash
+voxdub script-analyze \\
+  --breakdown breakdown.json \\
+  --transcript transcript_original.json \\
+  --output script_analysis.json
+```
+
+Nếu chưa có transcript, hệ thống chỉ báo pacing/shot structure và ghi rõ giới hạn;
+không tự bịa hook, problem, proof hoặc CTA.
+
 
 Để đánh giá shot detection trên nhiều video, xem [benchmarks/README.md](benchmarks/README.md).
 Lệnh `voxdub shot-benchmark` chỉ nhận ground truth do người dùng gán nhãn và tính
