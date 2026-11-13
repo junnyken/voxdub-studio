@@ -60,6 +60,7 @@ def run_preflight(settings: Settings | None = None) -> list[CheckResult]:
         settings = Settings.load()
     checks = (
         _check_ffmpeg,
+        _check_ffmpeg_capabilities,
         _check_ffprobe,
         _check_drawtext,
         lambda s: _check_disk(s),
@@ -210,6 +211,29 @@ def _check_drawtext(settings: Settings) -> CheckResult:
                "nhãn «AI-generated» (TikTok bắt buộc từ 13/5/2026) không đóng "
                "lên được."
                f"\n\nĐã kiểm lúc {_bay_gio()} bằng: {ffmpeg_cmd}")
+
+
+def _check_ffmpeg_capabilities(settings: Settings) -> CheckResult:
+    """Kiểm tra các filter mà các đường render nâng cao thực sự cần."""
+    from autodub.media.render_quality import inspect_ffmpeg
+
+    caps = inspect_ffmpeg()
+    if not caps.available:
+        return CheckResult(
+            key="ffmpeg_capabilities", title="Khả năng FFmpeg", level="warn",
+            message="Chưa kiểm tra được capability của FFmpeg.",
+            advice=caps.error or "Kiểm tra lại FFmpeg.")
+    if caps.missing_filters:
+        missing = ", ".join(caps.missing_filters)
+        return CheckResult(
+            key="ffmpeg_capabilities", title="Khả năng FFmpeg", level="warn",
+            message=f"FFmpeg thiếu filter: {missing}.",
+            advice="Các luồng tương ứng sẽ được bỏ qua hoặc báo lỗi rõ ràng; "
+                   "dùng bản full build để có đủ filter.")
+    return CheckResult(
+        key="ffmpeg_capabilities", title="Khả năng FFmpeg", level="ok",
+        message="Đủ filter loudnorm, subtitles, xfade và drawtext.",
+        advice=f"Đã kiểm bằng: {caps.executable} ({caps.version})")
 
 
 def _check_ffprobe(settings: Settings) -> CheckResult:

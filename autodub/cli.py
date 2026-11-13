@@ -217,6 +217,24 @@ def _cmd_dub(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_analyze(args: argparse.Namespace) -> int:
+    """Phân tích shot tuỳ chọn bằng rea-video trong venv riêng."""
+    from autodub.rea_video_adapter import ReaVideoUnavailable, analyze
+
+    try:
+        result = analyze(args.file, args.output_dir, cli=args.rea_video_bin,
+                         language=args.language, no_vlm=not args.vlm,
+                         timeout_s=args.timeout)
+    except (OSError, ReaVideoUnavailable, ValueError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)},
+                         ensure_ascii=False))
+        return 1
+    output = result.to_dict()
+    output["status"] = "completed" if result.ok else "failed"
+    print(json.dumps(output, ensure_ascii=False))
+    return 0 if result.ok else 1
+
+
 def _apply_quality_gate_to_batch_state(state_path: str, output_dir: str | None,
                                        target, settings: Settings) -> None:
     """Ghi THÊM field ``quality`` vào mỗi video ``success`` trong
@@ -592,6 +610,22 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--timestamps", action="store_true",
                     help="Chèn mốc thời gian vào bản .txt")
     tr.set_defaults(func=_cmd_transcribe)
+
+    analyze = sub.add_parser(
+        "analyze", help="Phân tích shot/storyboard tuỳ chọn bằng rea-video "
+        "(cài riêng trong .venv-rea; không chạy VLM mặc định)")
+    analyze.add_argument("--file", required=True, help="Video local cần phân tích")
+    analyze.add_argument("--output-dir", required=True,
+                         help="Thư mục nhận breakdown.json và report")
+    analyze.add_argument("--language", default="vi", choices=["vi", "en"],
+                         help="Ngôn ngữ báo cáo (mặc định: vi)")
+    analyze.add_argument("--rea-video-bin", default=None,
+                         help="Đường dẫn CLI rea-video; mặc định dùng REA_VIDEO_BIN/PATH")
+    analyze.add_argument("--vlm", action="store_true",
+                         help="Cho phép rea-video gọi VLM bên ngoài; mặc định tắt")
+    analyze.add_argument("--timeout", type=int, default=3600,
+                         help="Timeout giây (mặc định: 3600)")
+    analyze.set_defaults(func=_cmd_analyze)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "

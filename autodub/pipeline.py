@@ -1114,6 +1114,11 @@ class DubPipeline:
                                              review_trace=self._last_review_trace,
                                              vocals_quality=self._last_vocals_quality,
                                              lipsync_state=self._last_lipsync_state)
+        # Exit-code 0 is not proof that the output is usable. Keep this
+        # evidence additive so existing quality-gate behavior remains stable.
+        if dubbed_video_path and os.path.isfile(dubbed_video_path):
+            from autodub.media.render_quality import verify_render
+            quality["render_verification"] = verify_render(dubbed_video_path)
         quality_path = data_path(work_dir, "quality_report.json")
         with open(quality_path, "w", encoding="utf-8") as f:
             json.dump(quality, f, ensure_ascii=False, indent=2)

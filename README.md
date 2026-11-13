@@ -235,9 +235,40 @@ output/VN/20260809103000_vi/
     ├── original_audio.wav, vocals.wav, no_vocals.wav
     ├── audio_vi_full.wav               ← toàn bộ giọng đọc đã ghép
     ├── segments/                       ← giọng đọc từng câu (cache)
-    ├── quality_report.json             ← chấm điểm khớp thời gian
+    ├── quality_report.json             ← chấm điểm khớp thời gian + kiểm output ffprobe
     └── timing_guide.json               ← liệt kê câu bị lệch, cần sửa tay
 ```
+
+### Quy trình duyệt preview trước khi render toàn bộ
+
+Có thể chạy theo vòng an toàn: **chép lời/dịch → nghe thử → duyệt → chạy bản đầy đủ**.
+
+```bash
+voxdub dub --file input.mp4 --preview-seconds 30 --output-dir output
+# Sau khi nghe và kiểm tra giọng/xưng hô:
+voxdub dub --file input.mp4 --output-dir output
+```
+
+Thư mục preview luôn có hậu tố `-preview30s`, không được coi là bản cuối. Đây là
+workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
+FFmpeg hiện tại, không tạo thêm một renderer khác.
+
+### Phân tích shot tuỳ chọn bằng rea-video
+
+`rea-video` không nằm trong dependency chính. Cài nó trong virtualenv riêng rồi gọi:
+
+```bash
+# Cài theo hướng dẫn upstream vào .venv-rea, sau đó:
+voxdub analyze --file input.mp4 --output-dir output/rea-analysis
+# Nếu CLI không nằm trong PATH:
+voxdub analyze --file input.mp4 --output-dir output/rea-analysis \\
+  --rea-video-bin .venv-rea/bin/rea-video
+```
+
+Lệnh này mặc định không gọi VLM bên ngoài và tạo `breakdown.json` cùng báo cáo shot.
+Muốn bật VLM phải dùng `--vlm` và tự chịu chi phí/quyền riêng tư của nhà cung cấp.
+Kết quả là dữ liệu tham khảo cho storyboard/Flow Blueprint; không tự thay đổi transcript
+hay chạy lại pipeline dub.
 
 Mọi bước đều **cache theo file**: xoá file nào thì riêng bước đó chạy lại, phần còn lại giữ nguyên.
 
