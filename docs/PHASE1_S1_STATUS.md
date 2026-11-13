@@ -99,3 +99,23 @@ logo, footage, audio, claims và identifiable characters.
 `autodub/product_brief.py` để kiểm tra input trước khi sang S3. Product brief bắt
 buộc có product, audience, problem, benefits, proof points, campaign goal, CTA và
 forbidden claims; thiếu proof/claim sẽ bị chặn, không tự bịa.
+
+## S3 — sinh script sản phẩm có guardrails
+
+Đã thêm `autodub/script_generator.py` và CLI:
+
+```text
+voxdub script-generate --brief product-brief.json \
+  --formula script_formula.json --output product-scripts.json
+```
+
+Generator tạo 3 biến thể `safe`, `balanced`, `strong_hook`. Mỗi biến thể:
+
+- Chỉ dùng cấu trúc nguồn, không copy source wording.
+- Chỉ dùng proof points có trong Product Brief.
+- Không dùng logo/footage/audio/nhân vật nguồn.
+- Chặn claim rủi ro và forbidden claims.
+- Gắn `requires_human_review=true` trước khi dựng video.
+
+S3 hiện là template deterministic; chưa tự điền Product Brief vì chưa có sản phẩm
+đích của user. Không sinh nội dung thương mại giả.

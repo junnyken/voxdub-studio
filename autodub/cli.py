@@ -263,6 +263,27 @@ def _cmd_script_formula(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_script_generate(args: argparse.Namespace) -> int:
+    """Sinh ba biến thể kịch bản từ product brief + formula đã duyệt."""
+    from autodub.script_generator import generate_scripts
+
+    try:
+        with open(args.brief, encoding="utf-8") as handle:
+            brief = json.load(handle)
+        with open(args.formula, encoding="utf-8") as handle:
+            formula = json.load(handle)
+        result = generate_scripts(brief, formula)
+        with open(args.output, "w", encoding="utf-8") as handle:
+            json.dump(result, handle, ensure_ascii=False, indent=2)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
+        return 1
+    print(json.dumps({"status": "completed", "output": args.output,
+                      "variants": len(result["variants"]),
+                      "requires_human_review": True}, ensure_ascii=False))
+    return 0
+
+
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
     """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
     from autodub.partner_video_inventory import write_inventory
@@ -802,6 +823,16 @@ def build_parser() -> argparse.ArgumentParser:
     script_formula.add_argument("--input", required=True)
     script_formula.add_argument("--output", required=True)
     script_formula.set_defaults(func=_cmd_script_formula)
+
+    script_generate = sub.add_parser(
+        "script-generate", help="Sinh 3 script từ Product Brief + formula")
+    script_generate.add_argument("--brief", required=True,
+                                 help="product-brief.json")
+    script_generate.add_argument("--formula", required=True,
+                                 help="script_formula.json")
+    script_generate.add_argument("--output", required=True,
+                                 help="product-scripts.json")
+    script_generate.set_defaults(func=_cmd_script_generate)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "

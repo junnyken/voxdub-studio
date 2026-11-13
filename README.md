@@ -253,7 +253,20 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### S2: phân loại công thức và Product Brief
+### S3: sinh script sản phẩm có guardrails
+
+Sau khi có Product Brief và `script_formula.json`:
+
+```bash
+voxdub script-generate \\
+  --brief product-brief.json \\
+  --formula script_formula.json \\
+  --output product-scripts.json
+```
+
+Lệnh tạo ba hướng `safe`, `balanced`, `strong_hook`, nhưng luôn yêu cầu người dùng
+review trước khi dựng; không tự bịa proof hoặc claim.
+
 
 Dùng `script-formula` để phân loại cấu trúc từ `script_analysis.json`. Dùng
 [product-brief.example.json](benchmarks/product-brief.example.json) làm mẫu input
