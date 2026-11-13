@@ -54,8 +54,10 @@ voices/*.wav
 !/benchmarks/partner-videos/inbox/.gitkeep
 !/benchmarks/partner-videos/quarantine/.gitkeep
 !/benchmarks/partner-videos/accepted/.gitkeep
-Thumbs.db
-.vscode/
+# Brand assets được cung cấp cho preview local — không commit nếu chưa có quyền repo
+/benchmarks/assets/
+
+# OS / editor
 .idea/
 .claude/
 

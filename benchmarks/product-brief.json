@@ -25,8 +25,8 @@
   ],
   "offer": {
     "price": "CHƯA CUNG CẤP — không tự bịa",
-    "promotion": "CHƯA CUNG CẤP — Marketing/BA duyệt trước khi đưa vào script",
-    "condition": "CHƯA CUNG CẤP — cần ghi rõ thời hạn, đối tượng và điều kiện nếu có"
+    "promotion": "Ưu đãi 25% cho Vibe Host/Sendify khi mua kèm tên miền .vn/.com/.net",
+    "condition": "Áp dụng đến hết 22/11/2026 theo banner được cung cấp; cần Marketing xác nhận trước khi phát hành"
   },
   "brand_voice": [
     "Tin cậy",
@@ -52,9 +52,11 @@
   ],
   "available_assets": [
     "Logo Mắt Bão được bộ phận thương hiệu cấp phép",
+    "Banner ưu đãi 25% Vibe Host/Sendify do user cung cấp",
     "Ảnh/chụp màn hình matbao.net được phép sử dụng",
     "Ảnh giao diện hoặc demo sản phẩm do Mắt Bão cung cấp",
     "Thông tin sản phẩm và bảng giá được Marketing/BA duyệt",
+    "Xác nhận bằng văn bản về điều kiện, thời hạn và phạm vi áp dụng của ưu đãi 25%",
     "Brand guideline và quy định sử dụng logo",
     "Case study hoặc testimonial có văn bản cho phép sử dụng"
   ],
