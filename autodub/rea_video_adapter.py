@@ -80,8 +80,11 @@ def analyze(video_path: str, output_dir: str, *, cli: str | None = None,
         raise FileNotFoundError(video_path)
     os.makedirs(output_dir, exist_ok=True)
     executable = _find_cli(cli)
+    if language not in {"vi", "zh", "en"}:
+        raise ValueError("language phải là vi/zh/en")
+    upstream_language = "zh" if language == "vi" else language
     command = [executable, "decompose", video_path, "-o", output_dir,
-               "--lang", language, "--no-packaging"]
+               "--lang", upstream_language, "--no-packaging"]
     if no_vlm:
         command.append("--no-vlm")
     else:

@@ -637,8 +637,8 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--file", required=True, help="Video local cần phân tích")
     analyze.add_argument("--output-dir", required=True,
                          help="Thư mục nhận breakdown.json và report")
-    analyze.add_argument("--language", default="vi", choices=["vi", "en"],
-                         help="Ngôn ngữ báo cáo (mặc định: vi)")
+    analyze.add_argument("--language", default="vi", choices=["vi", "zh", "en"],
+                         help="Ngôn ngữ báo cáo: vi/zh/en (vi được map sang zh upstream)")
     analyze.add_argument("--rea-video-bin", default=None,
                          help="Đường dẫn CLI rea-video; mặc định dùng REA_VIDEO_BIN/PATH")
     analyze.add_argument("--vlm", action="store_true",

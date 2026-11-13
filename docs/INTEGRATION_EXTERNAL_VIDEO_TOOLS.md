@@ -35,7 +35,21 @@ Preflight chạy capability check. Sau khi pipeline mux xong, bằng chứng đ�
 additive vào `quality_report.json` dưới `render_verification`, không thay đổi
 quality gate cũ.
 
-## Giới hạn đã biết
+## Benchmark đã chạy
+
+Ngày 13/11/2026, trên fixture nội bộ `mau_kiem_chay.mp4` (52,79 giây):
+
+- `rea-video` upstream, `--no-vlm --no-packaging --no-asr --no-speakers --no-stems`: exit 0,
+  sinh `breakdown.json` 45.742 bytes, phát hiện 4 shot.
+- `voxdub analyze` qua adapter, binary trong `.venv-rea`, `--language vi` (adapter
+  map thành `--lang zh` theo contract upstream): exit 0, sinh `breakdown.json`
+  45.261 bytes, phát hiện 4 shot.
+- Không dùng VLM hoặc nội dung mạng; chỉ dùng video fixture trong repository.
+
+Kết quả này chứng minh đường gọi end-to-end hoạt động. Nó chưa chứng minh độ chính
+xác shot detection trên video TikTok/Douyin thực tế; cần bộ mẫu có nhãn trước khi
+cho kết quả shot tự động điều khiển timeline dubbing.
+
 
 - Chưa coi shot detection là nguồn sự thật để tự chia transcript; cần benchmark
   video TikTok/Douyin thực tế trước.
