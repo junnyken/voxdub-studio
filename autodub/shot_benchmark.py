@@ -111,17 +111,22 @@ def score(labels: list[VideoLabel], predictions: dict[str, dict[str, Any]],
 
 
 def benchmark_gate(metrics: ShotMetrics, *, min_videos: int = 3,
-                   min_precision: float = 0.90, min_recall: float = 0.90) -> dict[str, Any]:
-    passed = (metrics.videos >= min_videos and
+                   min_precision: float = 0.90, min_recall: float = 0.90,
+                   ground_truth_independent: bool = False) -> dict[str, Any]:
+    passed = (ground_truth_independent and metrics.videos >= min_videos and
               metrics.precision >= min_precision and metrics.recall >= min_recall)
+    reason = ("Đủ nhãn độc lập và độ chính xác đạt ngưỡng" if passed else
+              ("Ground truth chưa được xác nhận độc lập; auto-sync production bị khóa"
+               if not ground_truth_independent else
+               "Chưa đạt ngưỡng; auto-sync vẫn bị khóa"))
     return {
         "status": "passed" if passed else "blocked",
         "auto_sync_enabled": passed,
+        "ground_truth_independent": ground_truth_independent,
         "requirements": {"min_videos": min_videos, "min_precision": min_precision,
-                          "min_recall": min_recall},
+                          "min_recall": min_recall, "ground_truth_independent": True},
         "metrics": metrics.to_dict(),
-        "reason": "Đủ nhãn và độ chính xác đạt ngưỡng" if passed else
-                  "Chưa đạt ngưỡng; auto-sync vẫn bị khóa",
+        "reason": reason,
     }
 
 
@@ -135,6 +140,8 @@ def write_report(path: str, metrics: ShotMetrics, **gate_options: Any) -> dict[s
 def read_passed_gate(path: str) -> dict[str, Any]:
     with open(path, encoding="utf-8") as handle:
         report = json.load(handle)
-    if report.get("status") != "passed" or report.get("auto_sync_enabled") is not True:
-        raise PermissionError("Benchmark gate chưa pass; auto-sync bị khóa")
+    if (report.get("status") != "passed" or
+            report.get("auto_sync_enabled") is not True or
+            report.get("ground_truth_independent") is not True):
+        raise PermissionError("Benchmark gate chưa pass độc lập; auto-sync bị khóa")
     return report

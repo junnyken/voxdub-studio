@@ -58,7 +58,8 @@ def test_auto_sync_requires_persisted_passed_gate(tmp_path):
         build_auto_sync_timeline(breakdown, str(blocked))
 
     passed = tmp_path / "passed.json"
-    passed.write_text(json.dumps({"status": "passed", "auto_sync_enabled": True}), encoding="utf-8")
+    passed.write_text(json.dumps({"status": "passed", "auto_sync_enabled": True,
+                                  "ground_truth_independent": True}), encoding="utf-8")
     timeline = build_auto_sync_timeline(breakdown, str(passed))
     assert timeline["auto_sync"] is True
     assert len(timeline["shots"]) == 2
