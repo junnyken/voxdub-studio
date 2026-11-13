@@ -51,7 +51,30 @@ Các số đo nổi bật:
 - Chưa tạo script sản phẩm mới; đó là S2/S3 sau khi S1 có transcript + review.
 - Chưa có claim/originality gate đầy đủ cho script sinh mới.
 
-## Các bước kế tiếp
+## Transcript local và S1 có transcript — 13/11/2026
+
+Đã chạy ASR local trên 10 video đối tác, tự nhận diện ngôn ngữ, không upload.
+Kết quả: **8/10 video có transcript segment hợp lệ**, tổng **89 segment được
+map vào shot** và chạy lại `script-analyze` với transcript + mapping.
+
+Hai ngoại lệ:
+
+- Video 06: audio gần như im lặng (`mean_volume=-91 dB`), không có transcript.
+- Video 08: audio có tín hiệu nhưng Whisper/VAD không nhận được lời nói; retry
+  không VAD vẫn 0 segment, confidence ngôn ngữ thấp. Giữ `transcript_available=false`.
+
+Kết quả vai trò heuristic (chỉ là tín hiệu cần review, không phải phán quyết nghiệp vụ):
+
+- Video 01: 2 hook, 2 explanation, 4 segment.
+- Video 04: 1 cta, 1 segment.
+- Video 05: 8 hook, 22 explanation, 8 cta, 38 segment.
+- Video 10: 10 hook, 29 explanation, 2 cta, 41 segment.
+
+Transcript tự nhận diện có thể sai ngôn ngữ hoặc câu chữ (đã thấy text nhiễu ở
+một số video), nên S1 phải ghi `evidence_mode=heuristic` và chưa được dùng để
+bịa claim/sinh kịch bản thương mại. Artifact đầy đủ nằm ngoài Git tại
+`/tmp/voidmix-partner-review/s1-with-transcript/` và transcript tại
+`/tmp/voidmix-partner-transcripts/`.
 
 1. Chạy transcript local cho 10 video, giữ artifact riêng từng video.
 2. Chạy lại `script-analyze --transcript` để có vai trò hook/problem/proof/CTA.
