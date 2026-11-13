@@ -1,0 +1,79 @@
+{
+  "schema": "voxdub.product-brief.v1",
+  "product_name": "Hệ sinh thái giải pháp số Mắt Bão",
+  "brand_name": "Công ty Cổ phần Mắt Bão",
+  "brand_domain": "matbao.net",
+  "category": "Tên miền, hosting, máy chủ, email/workspace, bảo mật website và giải pháp số",
+  "market": "Việt Nam",
+  "target_audience": "Chủ shop online và doanh nghiệp Việt Nam đang xây dựng website",
+  "main_problem": "Phải tự tìm nhiều dịch vụ riêng cho website và vận hành online",
+  "key_benefits": [
+    "Tìm và đăng ký tên miền Việt Nam và quốc tế",
+    "Lựa chọn dịch vụ hosting gồm Cloud Hosting, WordPress Hosting và Vibe Host",
+    "Lựa chọn máy chủ đám mây gồm Elastic Cloud Server và Cloud Server",
+    "Sử dụng email doanh nghiệp và các nền tảng workspace như Google Workspace hoặc Microsoft 365",
+    "Bổ sung chứng chỉ SSL và các dịch vụ hỗ trợ bảo mật website",
+    "Có một nhà cung cấp trong nước để tham khảo nhiều nhóm giải pháp số"
+  ],
+  "proof_points": [
+    "Website Mắt Bão công khai các nhóm dịch vụ tên miền, hosting, máy chủ và giải pháp số cho doanh nghiệp Việt Nam",
+    "Trang tên miền công khai các dịch vụ đăng ký .vn, tên miền quốc tế, chuyển đổi nhà đăng ký, bảo vệ tên miền và DNSSEC",
+    "Trang hosting công khai Cloud Hosting, WordPress Hosting và Vibe Host",
+    "Trang cloud server công khai Elastic Cloud Server và Cloud Server",
+    "Trang email/workspace công khai Email Pro, Email4B, Sendify, Google Workspace và Microsoft 365",
+    "Trang SSL công khai chứng chỉ SSL và công cụ kiểm tra SSL"
+  ],
+  "offer": {
+    "price": "CHƯA CUNG CẤP — không tự bịa",
+    "promotion": "CHƯA CUNG CẤP — Marketing/BA duyệt trước khi đưa vào script",
+    "condition": "CHƯA CUNG CẤP — cần ghi rõ thời hạn, đối tượng và điều kiện nếu có"
+  },
+  "brand_voice": [
+    "Tin cậy",
+    "Rõ ràng",
+    "Thực tế",
+    "Thân thiện với doanh nghiệp Việt Nam",
+    "Tư vấn giải pháp, không phóng đại"
+  ],
+  "desired_video_length_s": 30,
+  "platform": "TikTok, Facebook Reels, YouTube Shorts",
+  "campaign_goal": "Giúp khách hàng nhận diện Mắt Bão là nơi có thể bắt đầu tìm các giải pháp số cho hiện diện và vận hành doanh nghiệp; ưu tiên tạo nhu cầu tư vấn hoặc khám phá sản phẩm.",
+  "cta": "Khám phá giải pháp phù hợp tại matbao.net hoặc liên hệ Mắt Bão để được tư vấn.",
+  "forbidden_claims": [
+    "Không tự bịa giá, khuyến mãi, thời hạn dùng thử hoặc điều kiện thương mại",
+    "Không tự bịa uptime, tốc độ, SLA, hiệu suất, số lượng máy chủ hoặc thông số kỹ thuật",
+    "Không gọi Mắt Bão là rẻ nhất, tốt nhất, số một hoặc duy nhất nếu chưa có bằng chứng được duyệt",
+    "Không cam kết website luôn an toàn hoặc không bao giờ bị tấn công",
+    "Không cam kết kết quả kinh doanh, doanh thu, thứ hạng tìm kiếm hoặc tỷ lệ chuyển đổi",
+    "Không bịa review, khách hàng, chứng nhận hoặc case study",
+    "Không dùng nội dung, logo, footage, âm thanh hoặc claim của video đối tác làm tài sản quảng cáo mới",
+    "Không mở rộng tính năng Vibe Host ngoài thông tin đã được Mắt Bão công khai và duyệt",
+    "Không dùng số rating 4.9, hơn 24.000 khách hàng hoặc hỗ trợ 24/7 nếu chưa được Marketing xác nhận lại cho chiến dịch cụ thể"
+  ],
+  "available_assets": [
+    "Logo Mắt Bão được bộ phận thương hiệu cấp phép",
+    "Ảnh/chụp màn hình matbao.net được phép sử dụng",
+    "Ảnh giao diện hoặc demo sản phẩm do Mắt Bão cung cấp",
+    "Thông tin sản phẩm và bảng giá được Marketing/BA duyệt",
+    "Brand guideline và quy định sử dụng logo",
+    "Case study hoặc testimonial có văn bản cho phép sử dụng"
+  ],
+  "source_urls": [
+    "https://www.matbao.net/",
+    "https://www.matbao.net/ten-mien",
+    "https://www.matbao.net/hosting",
+    "https://www.matbao.net/server/cloud-server",
+    "https://www.matbao.net/email",
+    "https://www.matbao.net/office-365",
+    "https://www.matbao.net/google-workspace",
+    "https://www.matbao.net/bao-mat-website/chung-chi-ssl"
+  ],
+  "review_required": [
+    "Marketing xác nhận tên campaign và nhóm sản phẩm muốn ưu tiên",
+    "Marketing xác nhận CTA cuối cùng",
+    "Marketing xác nhận giá/khuyến mãi nếu muốn đưa vào video",
+    "Brand xác nhận logo, màu, font và asset được phép dùng",
+    "Product owner xác nhận thông tin Vibe Host và các thông số từng sản phẩm",
+    "Pháp chế/Marketing xác nhận các claim định lượng trước khi phát hành"
+  ]
+}
