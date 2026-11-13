@@ -253,7 +253,21 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### Preview quality gate
+### Marketing release gate
+
+Preview kỹ thuật đạt quality gate chưa đồng nghĩa được phát hành. Release gate kiểm tra
+thêm metadata/asset và yêu cầu người duyệt Marketing/Brand:
+
+```text
+technical quality pass
++ approved_by
++ review_note
+→ ready_for_release
+```
+
+Gate hiện tại của preview Mắt Bão nằm ở asset local:
+`benchmarks/assets/matbao/matbao-demo-release-gate.json`.
+
 
 Preview branded có thể kiểm tra kỹ thuật bằng `autodub.preview_quality.quality_gate()`:
 
