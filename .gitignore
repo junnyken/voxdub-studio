@@ -54,7 +54,7 @@ voices/*.wav
 !/benchmarks/partner-videos/inbox/.gitkeep
 !/benchmarks/partner-videos/quarantine/.gitkeep
 !/benchmarks/partner-videos/accepted/.gitkeep
-# Brand assets được cung cấp cho preview local — không commit nếu chưa có quyền repo
+# Mắt Bão local preview assets — không commit vào repository
 /benchmarks/assets/
 
 # OS / editor

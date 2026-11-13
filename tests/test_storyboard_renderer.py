@@ -1,0 +1,29 @@
+from pathlib import Path
+
+import pytest
+
+from storyboard_renderer import StoryboardRenderError, render_storyboard
+
+
+def test_renderer_rejects_asset_outside_approved_root(tmp_path):
+    outside = tmp_path / "outside.png"
+    outside.write_bytes(b"x")
+    board = {"scenes": [{"scene_id": "s1", "asset": str(outside), "duration_s": 2}]}
+    path = tmp_path / "board.json"
+    import json
+    path.write_text(json.dumps(board), encoding="utf-8")
+    with pytest.raises(StoryboardRenderError, match="ngoài"):
+        render_storyboard(str(path), str(tmp_path / "out.mp4"), asset_root=str(tmp_path / "approved"))
+
+
+def test_renderer_accepts_explicit_approved_asset(tmp_path):
+    approved = tmp_path / "approved"
+    approved.mkdir()
+    asset = approved / "screen.png"
+    asset.write_bytes(b"x")
+    board = {"scenes": [{"scene_id": "s1", "asset": str(asset), "duration_s": 2}]}
+    path = tmp_path / "board.json"
+    import json
+    path.write_text(json.dumps(board), encoding="utf-8")
+    plan = render_storyboard(str(path), str(tmp_path / "out.mp4"), asset_root=str(approved))
+    assert plan["status"] == "ready_to_render"
