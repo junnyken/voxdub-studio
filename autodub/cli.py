@@ -217,6 +217,36 @@ def _cmd_dub(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_shot_benchmark(args: argparse.Namespace) -> int:
+    """Chạy rea-video trên manifest đã được người dùng gán nhãn."""
+    from autodub.rea_video_adapter import ReaVideoUnavailable, analyze, load_breakdown
+    from autodub.shot_benchmark import load_manifest, score, write_report
+
+    try:
+        labels = load_manifest(args.manifest)
+        predictions = {}
+        for label in labels:
+            out_dir = os.path.join(args.output_dir,
+                                   os.path.splitext(os.path.basename(label.path))[0])
+            result = analyze(label.path, out_dir, cli=args.rea_video_bin,
+                             language=args.language, no_vlm=not args.vlm,
+                             timeout_s=args.timeout)
+            if not result.ok:
+                raise ReaVideoUnavailable(
+                    f"rea-video thất bại với {label.path}: {result.stderr[-500:]}")
+            predictions[label.path] = load_breakdown(result)
+        metrics = score(labels, predictions, tolerance_s=args.tolerance)
+        report = write_report(args.report, metrics, min_videos=args.min_videos,
+                              min_precision=args.min_precision,
+                              min_recall=args.min_recall)
+        print(json.dumps(report, ensure_ascii=False))
+        return 0 if report["status"] == "passed" else 2
+    except (OSError, ValueError, ReaVideoUnavailable) as exc:
+        print(json.dumps({"status": "blocked", "auto_sync_enabled": False,
+                          "error": str(exc)}, ensure_ascii=False))
+        return 2
+
+
 def _cmd_doctor(args: argparse.Namespace) -> int:
     """Kiểm tra capability FFmpeg trước khi chạy pipeline."""
     from autodub.media.render_quality import inspect_ffmpeg
@@ -239,18 +269,30 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 def _cmd_analyze(args: argparse.Namespace) -> int:
     """Phân tích shot tuỳ chọn bằng rea-video trong venv riêng."""
-    from autodub.rea_video_adapter import ReaVideoUnavailable, analyze
+    from autodub.rea_video_adapter import ReaVideoUnavailable, analyze, load_breakdown
+    from autodub.shot_timeline import build_auto_sync_timeline, build_preview_timeline
 
     try:
         result = analyze(args.file, args.output_dir, cli=args.rea_video_bin,
                          language=args.language, no_vlm=not args.vlm,
                          timeout_s=args.timeout)
-    except (OSError, ReaVideoUnavailable, ValueError) as exc:
+        if result.ok and args.timeline_output:
+            breakdown = load_breakdown(result)
+            if args.auto_sync_gate:
+                timeline = build_auto_sync_timeline(breakdown, args.auto_sync_gate)
+            else:
+                timeline = build_preview_timeline(breakdown)
+            with open(args.timeline_output, "w", encoding="utf-8") as handle:
+                json.dump(timeline, handle, ensure_ascii=False, indent=2)
+    except (OSError, ReaVideoUnavailable, ValueError, PermissionError) as exc:
         print(json.dumps({"status": "failed", "error": str(exc)},
                          ensure_ascii=False))
         return 1
     output = result.to_dict()
     output["status"] = "completed" if result.ok else "failed"
+    if result.ok and args.timeline_output:
+        output["timeline_output"] = args.timeline_output
+        output["auto_sync"] = bool(args.auto_sync_gate)
     print(json.dumps(output, ensure_ascii=False))
     return 0 if result.ok else 1
 
@@ -645,6 +687,10 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Cho phép rea-video gọi VLM bên ngoài; mặc định tắt")
     analyze.add_argument("--timeout", type=int, default=3600,
                          help="Timeout giây (mặc định: 3600)")
+    analyze.add_argument("--timeline-output", default=None,
+                         help="Ghi timeline shot review-only hoặc auto-sync")
+    analyze.add_argument("--auto-sync-gate", default=None,
+                         help="Benchmark gate JSON đã passed; bắt buộc để bật auto-sync")
     analyze.set_defaults(func=_cmd_analyze)
 
     doctor = sub.add_parser(
@@ -652,6 +698,25 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--json", action="store_true",
                         help="In kết quả JSON cho CI/script")
     doctor.set_defaults(func=_cmd_doctor)
+
+    shot_benchmark = sub.add_parser(
+        "shot-benchmark", help="Đo rea-video trên manifest nhãn người dùng")
+    shot_benchmark.add_argument("--manifest", required=True,
+                                help="JSON có videos/path/duration_s/boundaries_s")
+    shot_benchmark.add_argument("--output-dir", required=True)
+    shot_benchmark.add_argument("--report", required=True,
+                                help="Nơi ghi benchmark gate JSON")
+    shot_benchmark.add_argument("--rea-video-bin", default=None)
+    shot_benchmark.add_argument("--language", default="vi",
+                                choices=["vi", "zh", "en"])
+    shot_benchmark.add_argument("--vlm", action="store_true")
+    shot_benchmark.add_argument("--timeout", type=int, default=3600)
+    shot_benchmark.add_argument("--tolerance", type=float, default=0.5,
+                                help="Sai số boundary cho phép, giây")
+    shot_benchmark.add_argument("--min-videos", type=int, default=3)
+    shot_benchmark.add_argument("--min-precision", type=float, default=0.90)
+    shot_benchmark.add_argument("--min-recall", type=float, default=0.90)
+    shot_benchmark.set_defaults(func=_cmd_shot_benchmark)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "

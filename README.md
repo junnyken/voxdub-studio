@@ -253,7 +253,13 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### Kiểm tra FFmpeg trước khi chạy
+### Benchmark shot và auto-sync an toàn
+
+Để đánh giá shot detection trên nhiều video, xem [benchmarks/README.md](benchmarks/README.md).
+Lệnh `voxdub shot-benchmark` chỉ nhận ground truth do người dùng gán nhãn và tính
+precision/recall/F1. Chưa đạt gate thì `voxdub analyze` chỉ tạo timeline review-only;
+không tự động điều khiển timeline dubbing.
+
 
 Có thể kiểm tra nhanh capability của máy hoặc dùng trong CI:
 

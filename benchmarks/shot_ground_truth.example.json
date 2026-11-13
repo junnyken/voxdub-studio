@@ -1,0 +1,22 @@
+{
+  "schema": "voxdub.shot-ground-truth.v1",
+  "instructions": "Human annotator must fill every video path, duration_s, and internal shot boundaries_s. Do not copy boundaries from rea-video output into this file.",
+  "tolerance_s": 0.5,
+  "videos": [
+    {
+      "path": "../path/to/video-01.mp4",
+      "duration_s": 0.0,
+      "boundaries_s": []
+    },
+    {
+      "path": "../path/to/video-02.mp4",
+      "duration_s": 0.0,
+      "boundaries_s": []
+    },
+    {
+      "path": "../path/to/video-03.mp4",
+      "duration_s": 0.0,
+      "boundaries_s": []
+    }
+  ]
+}
