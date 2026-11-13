@@ -253,7 +253,18 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### S3: sinh script sản phẩm có guardrails
+### Preview quality gate
+
+Preview branded có thể kiểm tra kỹ thuật bằng `autodub.preview_quality.quality_gate()`:
+
+- Duration.
+- Audio/video stream.
+- Integrated loudness.
+- True peak.
+
+Preview Mắt Bão hiện đã đo đạt khoảng `-16.5 LUFS` và `-1.3 dBTP`; artifact nằm
+trong thư mục asset local và không commit vào Git.
+
 
 Sau khi có Product Brief và `script_formula.json`:
 
