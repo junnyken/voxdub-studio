@@ -31,6 +31,7 @@ def run() -> None:
     for index, scene in enumerate(scenes, 1):
         clip = work / f"clip-{index:02d}.mp4"
         text = overlays[index - 1]
+        disclaimer = "*Theo banner cung cấp · cần xác nhận điều kiện trước phát hành" if index == 4 else ""
         vf = (
             "scale=1080:1080:force_original_aspect_ratio=increase,"
             "crop=1080:1080,format=yuv420p,"
@@ -39,11 +40,18 @@ def run() -> None:
             f"text='{text}':fontcolor=white:fontsize=34:x=(w-text_w)/2:y=28:"
             "borderw=1:bordercolor=black@0.6"
         )
+        if disclaimer:
+            vf += (",drawbox=x=0:y=ih-58:w=iw:h=58:color=black@0.62:t=fill,"
+                   "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
+                   f"text='{disclaimer}':fontcolor=white@0.92:fontsize=20:x=(w-text_w)/2:y=h-38")
+        vf += ",format=yuv420p"
         subprocess.run([
             "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
             "-ss", str(scene["clip_start_s"]), "-i", str(DEMO),
-            "-t", str(scene["duration_s"]), "-map", "0:v:0",
-            "-vf", vf, "-an", "-r", "30", "-c:v", "libx264",
+            "-i", str(LOGO), "-t", str(scene["duration_s"]),
+            "-filter_complex", f"[0:v]{vf}[base];[1:v]scale=210:-1[logo];"
+                              "[base][logo]overlay=30:30:format=auto[v]",
+            "-map", "[v]", "-an", "-r", "30", "-c:v", "libx264",
             "-preset", "veryfast", "-crf", "23", str(clip),
         ], check=True)
         clips.append(clip)
