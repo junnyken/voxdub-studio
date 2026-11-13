@@ -253,7 +253,18 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### Phân tích shot tuỳ chọn bằng rea-video
+### Kiểm tra FFmpeg trước khi chạy
+
+Có thể kiểm tra nhanh capability của máy hoặc dùng trong CI:
+
+```bash
+voxdub doctor
+voxdub doctor --json
+```
+
+Lệnh sẽ kiểm tra bản FFmpeg, các filter `loudnorm`, `subtitles`, `xfade`,
+`drawtext` và trả exit code `1` nếu chưa đủ capability.
+
 
 `rea-video` không nằm trong dependency chính. Cài nó trong virtualenv riêng rồi gọi:
 

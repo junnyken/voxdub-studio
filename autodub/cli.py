@@ -217,6 +217,26 @@ def _cmd_dub(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    """Kiểm tra capability FFmpeg trước khi chạy pipeline."""
+    from autodub.media.render_quality import inspect_ffmpeg
+
+    caps = inspect_ffmpeg()
+    payload = caps.to_dict()
+    payload["status"] = "ok" if caps.available and not caps.missing_filters else "warn"
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False))
+    else:
+        print(f"FFmpeg: {payload['status']}")
+        print(f"Executable: {caps.executable or '(không có)'}")
+        print(f"Version: {caps.version or '(không đọc được)'}")
+        if caps.missing_filters:
+            print("Thiếu filter: " + ", ".join(caps.missing_filters))
+        if caps.error:
+            print("Chi tiết: " + caps.error)
+    return 0 if payload["status"] == "ok" else 1
+
+
 def _cmd_analyze(args: argparse.Namespace) -> int:
     """Phân tích shot tuỳ chọn bằng rea-video trong venv riêng."""
     from autodub.rea_video_adapter import ReaVideoUnavailable, analyze
@@ -626,6 +646,12 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--timeout", type=int, default=3600,
                          help="Timeout giây (mặc định: 3600)")
     analyze.set_defaults(func=_cmd_analyze)
+
+    doctor = sub.add_parser(
+        "doctor", help="Kiểm tra FFmpeg/capability trước khi chạy pipeline")
+    doctor.add_argument("--json", action="store_true",
+                        help="In kết quả JSON cho CI/script")
+    doctor.set_defaults(func=_cmd_doctor)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "
