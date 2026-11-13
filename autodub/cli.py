@@ -284,6 +284,33 @@ def _cmd_script_generate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_storyboard_build(args: argparse.Namespace) -> int:
+    """Rút gọn script và tạo storyboard reviewable."""
+    from autodub.product_brief import normalize_product_brief
+    from autodub.script_storyboard import build_storyboard, compress_script
+
+    try:
+        with open(args.brief, encoding="utf-8") as handle:
+            brief = normalize_product_brief(json.load(handle))
+        with open(args.scripts, encoding="utf-8") as handle:
+            scripts = json.load(handle)
+        variants = scripts.get("variants") or []
+        selected = next((v for v in variants if v.get("variant") == args.variant), None)
+        if selected is None:
+            raise ValueError(f"Không có variant: {args.variant}")
+        short = compress_script(brief, selected, args.max_duration)
+        result = {"short_script": short, "storyboard": build_storyboard(short)}
+        with open(args.output, "w", encoding="utf-8") as handle:
+            json.dump(result, handle, ensure_ascii=False, indent=2)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
+        return 1
+    print(json.dumps({"status": "completed", "output": args.output,
+                      "duration_s": result["short_script"]["duration_s"],
+                      "scenes": len(result["storyboard"]["scenes"])}, ensure_ascii=False))
+    return 0
+
+
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
     """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
     from autodub.partner_video_inventory import write_inventory
@@ -833,6 +860,17 @@ def build_parser() -> argparse.ArgumentParser:
     script_generate.add_argument("--output", required=True,
                                  help="product-scripts.json")
     script_generate.set_defaults(func=_cmd_script_generate)
+
+    storyboard_build = sub.add_parser(
+        "storyboard-build", help="Rút gọn script và tạo storyboard reviewable")
+    storyboard_build.add_argument("--brief", required=True)
+    storyboard_build.add_argument("--scripts", required=True,
+                                  help="product-scripts.json")
+    storyboard_build.add_argument("--variant", default="balanced",
+                                  choices=["safe", "balanced", "strong_hook"])
+    storyboard_build.add_argument("--max-duration", type=float, default=30.0)
+    storyboard_build.add_argument("--output", required=True)
+    storyboard_build.set_defaults(func=_cmd_storyboard_build)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "

@@ -119,3 +119,18 @@ Generator tạo 3 biến thể `safe`, `balanced`, `strong_hook`. Mỗi biến t
 
 S3 hiện là template deterministic; chưa tự điền Product Brief vì chưa có sản phẩm
 đích của user. Không sinh nội dung thương mại giả.
+
+## Storyboard bước tiếp theo — Mắt Bão
+
+Đã thêm `autodub/script_storyboard.py` và CLI:
+
+```text
+voxdub storyboard-build --brief benchmarks/product-brief.json \
+  --scripts product-scripts.json --variant balanced \
+  --output mata-bao-storyboard.json
+```
+
+Đã chạy end-to-end với Product Brief Mắt Bão: storyboard `balanced` gồm 5 cảnh,
+23 giây, gồm hook/problem/solution/proof/CTA. Storyboard không yêu cầu asset nguồn,
+không tự lấy footage/audio/logo đối tác và vẫn gắn `requires_human_review=true`.
+Artifact thử nghiệm nằm ngoài Git tại `/tmp/matbao-storyboard.json`.

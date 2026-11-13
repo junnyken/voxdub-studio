@@ -31,6 +31,8 @@ def normalize_product_brief(brief: dict[str, Any]) -> dict[str, Any]:
         "schema": "voxdub.product-brief.v1",
         "product_name": str(brief["product_name"]).strip(),
         "category": str(brief["category"]).strip(),
+        "brand_name": str(brief.get("brand_name") or "").strip(),
+        "brand_domain": str(brief.get("brand_domain") or "").strip(),
         "target_audience": str(brief["target_audience"]).strip(),
         "main_problem": str(brief["main_problem"]).strip(),
         "key_benefits": [str(x).strip() for x in brief["key_benefits"] if str(x).strip()],
