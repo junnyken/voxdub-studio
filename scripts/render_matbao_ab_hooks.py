@@ -25,11 +25,15 @@ def render_variant(name: str, hook: str) -> Path:
         clip = work / f"clip-{index:02d}.mp4"
         safe_text = text.replace(":", "\\:").replace("'", "\\'")
         vf = (
-            "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,"
-            "format=yuv420p,drawbox=x=0:y=80:w=iw:h=100:color=black@0.55:t=fill,"
+            "split=2[bg][fg];"
+            "[bg]scale=1080:1920:force_original_aspect_ratio=increase,"
+            "crop=1080:1920,gblur=sigma=28,eq=brightness=-0.18[blur];"
+            "[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fit];"
+            "[blur][fit]overlay=(W-w)/2:(H-h)/2,"
+            "drawbox=x=0:y=80:w=iw:h=100:color=black@0.55:t=fill,"
             "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
             f"text='{safe_text}':fontcolor=white:fontsize=34:x=(w-text_w)/2:y=112:"
-            "borderw=1:bordercolor=black"
+            "borderw=1:bordercolor=black,format=yuv420p"
         )
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                         "-ss", str(start), "-i", str(DEMO), "-t", str(duration),
