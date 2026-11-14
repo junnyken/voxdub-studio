@@ -253,7 +253,12 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### Marketing release gate
+### Local release manifest
+
+Sau khi technical quality pass, hệ thống tạo manifest local kèm SHA-256 cho preview,
+metadata và asset. Manifest không public/deploy tự động; Marketing/Brand approval
+vẫn bắt buộc để chuyển `ready_for_release=true`.
+
 
 Preview kỹ thuật đạt quality gate chưa đồng nghĩa được phát hành. Release gate kiểm tra
 thêm metadata/asset và yêu cầu người duyệt Marketing/Brand:

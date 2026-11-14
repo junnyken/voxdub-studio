@@ -20,7 +20,18 @@ vào:
 /home/coder/workspace/projects/voidmix/benchmarks/assets/matbao/product-screens/
 ```
 
-## Quy tắc
+## Manifest local
+
+Sau khi render preview, kiểm tra các file:
+
+```text
+matbao-demo-release-manifest.json
+matbao-demo-preview-quality.json
+matbao-demo-preview-metadata.json
+```
+
+Manifest ghi SHA-256 để đối chiếu file trước khi chuyển giao. `ready_for_release`
+chỉ thành `true` sau khi technical gate pass và có Marketing/Brand approval.
 
 - Chỉ gửi asset được Mắt Bão cho phép dùng trong preview/marketing nội bộ.
 - Không đưa secret, API key, token, dữ liệu khách hàng hoặc thông tin cá nhân vào ảnh/video.
