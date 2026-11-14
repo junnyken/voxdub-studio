@@ -27,7 +27,7 @@ def compress_script(brief: dict[str, Any], variant: dict[str, Any],
     promotion = (brief.get("offer") or {}).get("promotion")
     proof_text = promotion or f"Các nhóm dịch vụ này được công khai trên {brief.get('brand_domain') or 'website Mắt Bão'}"
     concise = [
-        {"role": "hook", "text": _clean(f"Chủ shop online và doanh nghiệp Việt Nam đang xây dựng website — bạn muốn vận hành gọn hơn?"), "duration_s": 3.0},
+        {"role": "hook", "text": _clean("Chủ shop online và doanh nghiệp Việt Nam đang xây dựng website — bạn muốn vận hành gọn hơn?"), "duration_s": 3.0},
         {"role": "problem", "text": _clean(problem), "duration_s": 4.0},
         {"role": "solution", "text": _clean(f"{product} có các nhóm giải pháp: {_pick_benefits(brief)}"), "duration_s": 8.0},
         {"role": "proof", "text": _clean(proof_text), "duration_s": 4.0},
