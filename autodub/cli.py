@@ -346,6 +346,21 @@ def _cmd_storyboard_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_audio_mix(args: argparse.Namespace) -> int:
+    from audio_mix import AudioMixError, mix_audio
+    try:
+        with open(args.spec, encoding="utf-8") as handle:
+            spec = json.load(handle)
+        result = mix_audio(args.video, args.voice, args.output,
+                           asset_root=args.asset_root, spec=spec)
+    except (OSError, ValueError, json.JSONDecodeError, AudioMixError,
+            subprocess.CalledProcessError) as exc:
+        print(json.dumps({"status": "blocked", "error": str(exc)}, ensure_ascii=False))
+        return 2
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
+
+
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
     """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
     from autodub.partner_video_inventory import write_inventory
@@ -916,6 +931,15 @@ def build_parser() -> argparse.ArgumentParser:
     storyboard_render.add_argument("--width", type=int, default=1080)
     storyboard_render.add_argument("--height", type=int, default=1080)
     storyboard_render.set_defaults(func=_cmd_storyboard_render)
+
+    audio_mix = sub.add_parser(
+        "audio-mix", help="Mix nhạc/SFX local đã duyệt với voiceover")
+    audio_mix.add_argument("--video", required=True)
+    audio_mix.add_argument("--voice", required=True)
+    audio_mix.add_argument("--spec", required=True)
+    audio_mix.add_argument("--asset-root", required=True)
+    audio_mix.add_argument("--output", required=True)
+    audio_mix.set_defaults(func=_cmd_audio_mix)
 
     release_check = sub.add_parser(
         "marketing-release-check", help="Kiểm tra gate kỹ thuật và duyệt marketing")
