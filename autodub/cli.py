@@ -361,6 +361,19 @@ def _cmd_audio_mix(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ab_validate(args: argparse.Namespace) -> int:
+    from ab_measurement import summarize_manifest
+    try:
+        result=summarize_manifest(args.manifest)
+        if args.output:
+            with open(args.output,"w",encoding="utf-8") as handle:
+                json.dump(result,handle,ensure_ascii=False,indent=2)
+    except (OSError,ValueError,json.JSONDecodeError) as exc:
+        print(json.dumps({"status":"blocked","error":str(exc)},ensure_ascii=False)); return 2
+    print(json.dumps(result,ensure_ascii=False))
+    return 0 if result["status"]=="ready_for_review" else 2
+
+
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
     """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
     from autodub.partner_video_inventory import write_inventory
@@ -950,6 +963,11 @@ def build_parser() -> argparse.ArgumentParser:
     release_check.add_argument("--review-note", default="")
     release_check.add_argument("--output", default=None)
     release_check.set_defaults(func=_cmd_marketing_release_check)
+
+    ab_validate = sub.add_parser("ab-validate", help="Kiểm tra số liệu A/B thật từ platform")
+    ab_validate.add_argument("--manifest", required=True)
+    ab_validate.add_argument("--output", default=None)
+    ab_validate.set_defaults(func=_cmd_ab_validate)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "
