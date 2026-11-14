@@ -58,8 +58,9 @@ ROW_BRAND_PROFILE = 18  # Hồ sơ Brand: nền tảng multi-tenant Phase H (min
 ROW_FLOW_BLUEPRINT = 19  # Phân tích cấu trúc video tham khảo (mini-spec H2)
 ROW_BRAND_SCRIPT = 20  # Viết kịch bản cho thương hiệu (mini-spec H3)
 ROW_STORYBOARD = 21    # Dựng video từ kịch bản (mini-spec H4e)
+ROW_STORYBOARD_EDITOR = 22  # Chỉnh storyboard JSON + render bằng CLI
 
-PAGE_COUNT = 22
+PAGE_COUNT = 23
 
 # (số thứ tự, nhãn ở thanh bên, tiêu đề trang, mô tả trang, biểu tượng, nhóm)
 PAGES: list[tuple[int, str, str, str, object, str]] = [
@@ -129,6 +130,9 @@ PAGES: list[tuple[int, str, str, str, object, str]] = [
      "Gán ảnh cho từng đoạn rồi dựng thành dự án mở được trong Trình chỉnh "
      "sửa — không tốn Vox",
      icons.image, "hidden"),
+    (ROW_STORYBOARD_EDITOR, "Storyboard Editor", "Storyboard Editor",
+     "Chỉnh scene, asset, thời lượng và render bằng cùng schema CLI",
+     icons.edit, "hidden"),
     # Nhóm "second" — HỆ THỐNG
     (ROW_ACCOUNT,   "Tài khoản",         "Tài khoản",
      "Số Vox còn lại, kích hoạt mã và lịch sử sử dụng",
@@ -415,6 +419,9 @@ class MainWindow(QMainWindow):
             page = StoryboardPage(self._fresh_settings, self.pages)
             page.open_editor_requested.connect(self.open_editor)
             self._noi_dai_phase_h(page)
+        elif row == ROW_STORYBOARD_EDITOR:
+            from autodub_gui.storyboard_editor import StoryboardEditorPage
+            page = StoryboardEditorPage(self.pages)
         elif row == ROW_ACCOUNT:
             from autodub_gui.pages.account_page import AccountPage
             page = AccountPage(self._fresh_settings, self.pages)
