@@ -253,7 +253,19 @@ Thư mục preview luôn có hậu tố `-preview30s`, không được coi là b
 workflow duyệt lấy cảm hứng từ `stickman-video-director`; VoxDub vẫn dùng pipeline
 FFmpeg hiện tại, không tạo thêm một renderer khác.
 
-### Local release manifest
+### Kiểm tra release bằng CLI
+
+```bash
+voxdub marketing-release-check \\
+  --video benchmarks/assets/matbao/matbao-demo-preview-branded-23s.mp4 \\
+  --quality benchmarks/assets/matbao/matbao-demo-preview-quality.json \\
+  --metadata benchmarks/assets/matbao/matbao-demo-preview-metadata.json \\
+  --output benchmarks/assets/matbao/matbao-demo-release-gate.json
+```
+
+Exit `0` chỉ khi technical gate và Marketing/Brand approval đều có. Exit `2` nghĩa là
+preview vẫn bị khóa phát hành; lệnh không public hoặc deploy.
+
 
 Sau khi technical quality pass, hệ thống tạo manifest local kèm SHA-256 cho preview,
 metadata và asset. Manifest không public/deploy tự động; Marketing/Brand approval

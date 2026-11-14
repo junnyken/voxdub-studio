@@ -311,6 +311,24 @@ def _cmd_storyboard_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_marketing_release_check(args: argparse.Namespace) -> int:
+    """Kiểm tra technical + human approval gate cho preview marketing."""
+    from autodub.marketing_release_gate import release_check
+
+    result = release_check(
+        video_path=args.video,
+        quality_path=args.quality,
+        metadata_path=args.metadata,
+        approved_by=args.approved_by or "",
+        review_note=args.review_note or "",
+    )
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as handle:
+            json.dump(result, handle, ensure_ascii=False, indent=2)
+    print(json.dumps(result, ensure_ascii=False))
+    return 0 if result["ready_for_release"] else 2
+
+
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
     """Kiểm kê metadata/hash video đối tác, không upload và không gán nhãn."""
     from autodub.partner_video_inventory import write_inventory
@@ -871,6 +889,16 @@ def build_parser() -> argparse.ArgumentParser:
     storyboard_build.add_argument("--max-duration", type=float, default=30.0)
     storyboard_build.add_argument("--output", required=True)
     storyboard_build.set_defaults(func=_cmd_storyboard_build)
+
+    release_check = sub.add_parser(
+        "marketing-release-check", help="Kiểm tra gate kỹ thuật và duyệt marketing")
+    release_check.add_argument("--video", required=True)
+    release_check.add_argument("--quality", required=True)
+    release_check.add_argument("--metadata", required=True)
+    release_check.add_argument("--approved-by", default="")
+    release_check.add_argument("--review-note", default="")
+    release_check.add_argument("--output", default=None)
+    release_check.set_defaults(func=_cmd_marketing_release_check)
 
     watch = sub.add_parser(
         "watch", help="Theo dõi 1 thư mục, tự dub video mới xuất hiện "
