@@ -20,10 +20,12 @@ def test_renderer_accepts_explicit_approved_asset(tmp_path):
     approved = tmp_path / "approved"
     approved.mkdir()
     asset = approved / "screen.png"
-    asset.write_bytes(b"x")
+    import subprocess
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi",
+                    "-i", "color=blue:s=32x32:d=1", "-frames:v", "1", str(asset)], check=True)
     board = {"scenes": [{"scene_id": "s1", "asset": str(asset), "duration_s": 2}]}
     path = tmp_path / "board.json"
     import json
     path.write_text(json.dumps(board), encoding="utf-8")
     plan = render_storyboard(str(path), str(tmp_path / "out.mp4"), asset_root=str(approved))
-    assert plan["status"] == "ready_to_render"
+    assert plan["status"] == "ready_for_review"

@@ -26,6 +26,7 @@ import argparse
 import json
 import os
 import sys
+import subprocess
 
 from autodub.batch import DEFAULT_MAX_RETRIES
 from autodub.config import Settings
@@ -327,6 +328,22 @@ def _cmd_marketing_release_check(args: argparse.Namespace) -> int:
             json.dump(result, handle, ensure_ascii=False, indent=2)
     print(json.dumps(result, ensure_ascii=False))
     return 0 if result["ready_for_release"] else 2
+
+
+def _cmd_storyboard_render(args: argparse.Namespace) -> int:
+    """Render storyboard JSON thành video bằng asset local đã duyệt."""
+    from storyboard_renderer import StoryboardRenderError, render_storyboard
+
+    try:
+        result = render_storyboard(args.storyboard, args.output,
+                                   asset_root=args.asset_root,
+                                   voice_path=args.voice,
+                                   width=args.width, height=args.height)
+    except (OSError, ValueError, StoryboardRenderError, subprocess.CalledProcessError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
+        return 1
+    print(json.dumps(result, ensure_ascii=False))
+    return 0
 
 
 def _cmd_partner_inventory(args: argparse.Namespace) -> int:
@@ -889,6 +906,16 @@ def build_parser() -> argparse.ArgumentParser:
     storyboard_build.add_argument("--max-duration", type=float, default=30.0)
     storyboard_build.add_argument("--output", required=True)
     storyboard_build.set_defaults(func=_cmd_storyboard_build)
+
+    storyboard_render = sub.add_parser(
+        "storyboard-render", help="Render storyboard JSON bằng asset local đã duyệt")
+    storyboard_render.add_argument("--storyboard", required=True)
+    storyboard_render.add_argument("--asset-root", required=True)
+    storyboard_render.add_argument("--voice", default=None)
+    storyboard_render.add_argument("--output", required=True)
+    storyboard_render.add_argument("--width", type=int, default=1080)
+    storyboard_render.add_argument("--height", type=int, default=1080)
+    storyboard_render.set_defaults(func=_cmd_storyboard_render)
 
     release_check = sub.add_parser(
         "marketing-release-check", help="Kiểm tra gate kỹ thuật và duyệt marketing")

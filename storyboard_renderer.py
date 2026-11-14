@@ -31,7 +31,7 @@ def _approved_asset(path: str, asset_root: str) -> str:
 def validate_storyboard_assets(storyboard: dict[str, Any], asset_root: str) -> list[str]:
     errors = []
     for scene in storyboard.get("scenes") or []:
-        asset = scene.get("asset")
+        asset = scene.get("asset") or scene.get("source_video")
         if asset:
             try:
                 _approved_asset(asset, asset_root)
@@ -43,7 +43,8 @@ def validate_storyboard_assets(storyboard: dict[str, Any], asset_root: str) -> l
 
 
 def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str,
-                      voice_path: str | None = None) -> dict[str, Any]:
+                      voice_path: str | None = None, width: int = 1080,
+                      height: int = 1080) -> dict[str, Any]:
     with open(storyboard_path, encoding="utf-8") as handle:
         payload = json.load(handle)
     board = payload.get("storyboard") or payload
@@ -53,16 +54,56 @@ def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str
     scenes = board.get("scenes") or []
     if not scenes:
         raise StoryboardRenderError("Storyboard không có scenes")
-    # The first implementation intentionally emits a render plan. Actual FFmpeg
-    # composition is added once approved scene assets are present.
-    plan = {
-        "schema": "voxdub.storyboard-render-plan.v1",
-        "status": "ready_to_render",
+    work = Path(output_path).resolve().parent / (Path(output_path).stem + ".scenes")
+    work.mkdir(parents=True, exist_ok=True)
+    clips: list[Path] = []
+    for index, scene in enumerate(scenes, 1):
+        source = scene.get("asset") or scene.get("source_video")
+        if not source:
+            raise StoryboardRenderError(f"{scene.get('scene_id', index)} thiếu asset/source_video")
+        source = _approved_asset(source, asset_root)
+        clip = work / f"{index:03d}.mp4"
+        duration = float(scene.get("duration_s") or 0)
+        if duration <= 0:
+            raise StoryboardRenderError(f"{scene.get('scene_id', index)} duration không hợp lệ")
+        start = float(scene.get("clip_start_s") or 0)
+        vf = (f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+              f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,format=yuv420p")
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                        "-ss", str(start), "-i", source, "-t", str(duration),
+                        "-map", "0:v:0", "-vf", vf, "-an", "-r", "30",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                        str(clip)], check=True)
+        clips.append(clip)
+    concat = work / "concat.txt"
+    concat.write_text("".join(f"file '{p}'\n" for p in clips), encoding="utf-8")
+    visual = work / "visual.mp4"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat",
+                    "-safe", "0", "-i", str(concat), "-c:v", "libx264",
+                    "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+                    str(visual)], check=True)
+    if voice_path:
+        voice_candidate = Path(voice_path).resolve()
+        if voice_candidate.is_file():
+            voice_for_command = str(voice_candidate)
+        else:
+            voice_for_command = _approved_asset(voice_path, asset_root)
+    else:
+        voice_for_command = None
+    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(visual)]
+    if voice_for_command:
+        command += ["-i", voice_for_command]
+    command += ["-map", "0:v:0"]
+    if voice_for_command:
+        command += ["-map", "1:a:0"]
+    command += ["-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", output_path]
+    subprocess.run(command, check=True)
+    return {
+        "schema": "voxdub.storyboard-render-result.v1",
+        "status": "ready_for_review",
         "output": str(Path(output_path).resolve()),
         "voice_path": str(Path(voice_path).resolve()) if voice_path else None,
-        "scenes": [{"scene_id": s.get("scene_id"), "asset": s.get("asset"),
-                    "duration_s": s.get("duration_s"), "voiceover": s.get("voiceover")}
-                   for s in scenes],
+        "scenes": len(scenes),
+        "duration_s": sum(float(s.get("duration_s") or 0) for s in scenes),
         "requires_human_review": True,
     }
-    return plan
