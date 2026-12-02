@@ -37,6 +37,9 @@ MARKER = os.path.join(MODEL_DIR, "installed_ok.json")
 #: Chốt trần major — ctranslate2 (dep của faster-whisper) thay đổi
 #: API subprocess protocol giữa major version.
 _WHISPER_SPEC = "faster-whisper<2.0"
+# faster-whisper 1.2.1 calls av.open(metadata_errors="ignore"); PyAV 19
+# rejects that keyword, while PyAV 18 supports it.
+_AV_SPEC = "av>=11,<19"
 
 # Worker script của app — dùng để smoke test
 WORKER = os.path.join(PROJECT_ROOT, "autodub", "speech",
@@ -69,14 +72,15 @@ def step_venv() -> None:
 
 
 def step_install() -> None:
-    probe = subprocess.run([VENV_PY, "-c", "import faster_whisper"],
+    probe = subprocess.run([VENV_PY, "-c", "import faster_whisper; import av; "
+                            "assert 11 <= int(av.__version__.split('.')[0]) < 19"],
                            capture_output=True)
     if probe.returncode == 0:
         log("faster-whisper đã cài — bỏ qua")
         return
     log("cài faster-whisper (ctranslate2, CPU/GPU) ...")
     subprocess.run([VENV_PY, "-m", "pip", "install", "--quiet",
-                    _WHISPER_SPEC], check=True)
+                    _WHISPER_SPEC, _AV_SPEC], check=True)
 
 
 def step_smoke() -> None:

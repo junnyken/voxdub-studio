@@ -9,6 +9,8 @@ cryptography>=42.0.0
 
 # --- ASR (local Whisper — free, offline) ---
 faster-whisper>=1.0.0,<2.0
+# faster-whisper 1.2.1 uses metadata_errors; PyAV 19 rejects that keyword.
+av>=11,<19
 
 # --- TTS ---
 # VieNeu (local CPU) lives in its own venv (.venv-vieneu) —
