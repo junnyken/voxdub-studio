@@ -13,6 +13,9 @@ from __future__ import annotations
 
 import os
 import re
+from unittest.mock import Mock
+
+import pytest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JS = os.path.join(REPO, "control_server", "src", "prompts", "assist.js")
@@ -83,17 +86,39 @@ def test_loi_nhac_he_thong_noi_RO_ngan_sach_la_rang_buoc_cung():
 
 # ============== Cảnh báo nhịp phải hiện ở H3, không đợi tới H4 ==============
 
-def _trang():
-    import pytest
+@pytest.fixture(scope="module")
+def _qapp():
     pytest.importorskip("PySide6")
     from PySide6.QtWidgets import QApplication
 
-    QApplication.instance() or QApplication([])
-    from autodub_gui.pages.brand_script_page import BrandScriptPage
+    yield QApplication.instance() or QApplication([])
 
-    t = BrandScriptPage(lambda: object())
-    t._blueprints = [{"id": "bp1", "beats": [{"endS": 34.0}]}]
-    return t
+
+@pytest.fixture()
+def page(monkeypatch, _qapp):
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from autodub_gui.pages import brand_script_page as bsp
+
+    # Stub catalog only; preserve real workers for every other action.
+    real_worker = bsp.BrandScriptWorker
+
+    def worker_for_action(action, *args, **kwargs):
+        if action == "catalog_chi_dao":
+            worker = Mock()
+            worker.isRunning.return_value = False
+            return worker
+        return real_worker(action, *args, **kwargs)
+
+    monkeypatch.setattr(bsp, "BrandScriptWorker", worker_for_action)
+    widget = bsp.BrandScriptPage(lambda: object())
+    widget._blueprints = [{"id": "bp1", "beats": [{"endS": 34.0}]}]
+    try:
+        yield widget
+    finally:
+        widget.shutdown()
+        widget.close()
+        widget.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def _dat(t, loi: str, so_doan: int = 7):
@@ -108,10 +133,10 @@ DAI = ("Đơn hàng chốt liên tục khách giục giao gấp doanh số nhả
 VUA = "Đơn hàng dồn dập sao lại rầu"
 
 
-def test_BANG_CHUNG_PHU_DINH_kich_ban_qua_dai_phai_canh_bao_NGAY_o_H3():
+def test_BANG_CHUNG_PHU_DINH_kich_ban_qua_dai_phai_canh_bao_NGAY_o_H3(page):
     """Trước H6, dòng này chỉ hiện ở H4 — tức sau khi đã tiêu 12 Vox và đi
     thêm một trang. Chủ dự án gặp đúng cảnh đó ngày 14/09."""
-    t = _trang()
+    t = page
     _dat(t, DAI)
     cau = t.canh_bao_nhip.text()
     assert t.canh_bao_nhip.isVisible() or cau, "không cảnh báo gì"
@@ -119,28 +144,28 @@ def test_BANG_CHUNG_PHU_DINH_kich_ban_qua_dai_phai_canh_bao_NGAY_o_H3():
     assert "Viết lại đoạn" in cau, "nói vấn đề mà không nói cách xử"
 
 
-def test_kich_ban_vua_nhip_thi_IM_LANG():
+def test_kich_ban_vua_nhip_thi_IM_LANG(page):
     """Cảnh báo kêu cả lúc đúng thì người ta tắt nó khỏi mắt."""
-    t = _trang()
+    t = page
     _dat(t, VUA)
     assert not t.canh_bao_nhip.text(), (
         f"kêu oan: {t.canh_bao_nhip.text()}")
 
 
-def test_doi_sang_kich_ban_khac_thi_XOA_canh_bao_cu():
+def test_doi_sang_kich_ban_khac_thi_XOA_canh_bao_cu(page):
     """Nhãn ẩn mà còn chữ cũ sẽ hiện lại nguyên cảnh báo của kịch bản TRƯỚC.
 
     Lỗi tôi tự tạo khi làm H6, tự bắt khi chạy thử — ghi lại để khỏi lặp.
     """
-    t = _trang()
+    t = page
     _dat(t, DAI)
     assert t.canh_bao_nhip.text()
     _dat(t, VUA)
     assert t.canh_bao_nhip.text() == "", "chữ cũ còn sót lại"
 
 
-def test_khong_co_blueprint_thi_khong_doan_bua():
-    t = _trang()
+def test_khong_co_blueprint_thi_khong_doan_bua(page):
+    t = page
     t._blueprints = []
     _dat(t, DAI)
     assert t.canh_bao_nhip.text() == "", (

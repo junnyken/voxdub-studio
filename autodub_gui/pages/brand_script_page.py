@@ -281,10 +281,12 @@ class BrandScriptPage(BasePage):
         self._reload_all()
 
     def is_running(self) -> bool:
-        return self._worker is not None and self._worker.isRunning()
+        return any(w is not None and w.isRunning()
+                   for w in (self._worker, self._worker_catalog))
 
     def shutdown(self) -> None:
-        for w in (self._worker, self._bp_worker, self._brand_worker):
+        for w in (self._worker, self._bp_worker, self._brand_worker,
+                  self._worker_catalog):
             if w is not None and w.isRunning():
                 w.wait(3000)
 

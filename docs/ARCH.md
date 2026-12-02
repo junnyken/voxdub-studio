@@ -2,6 +2,30 @@
 
 Status: Draft (sinh từ audit code 2026-08-10, cần chủ dự án review)
 
+## Stabilization desktop storyboard — 02/12/2026
+
+`StoryboardEditorPage` lưu snapshot đã validate bằng `save_json_atomic()` trước
+mỗi render; snapshot giữ wrapper và các trường không hiển thị. Worker `QThread`
+gọi trực tiếp `storyboard_renderer.render_storyboard()`, không phụ thuộc lệnh
+`voxdub` trên PATH. Renderer nằm trong `hiddenimports` của PyInstaller.
+
+Trong render, input bị khóa và progress là indeterminate (không giả phần trăm).
+Kết quả/lỗi về GUI qua Qt signals; chỉ giải phóng worker sau `finished`.
+`MainWindow.closeEvent()` hoãn đóng nếu trang render chưa kết thúc; đường
+`aboutToQuit` chờ worker để không hủy QThread đang sống. Renderer hiện chưa có
+cancellation/timeout, nên không hứa nút hủy hoặc đóng tức thì.
+
+Catalog worker của trang kịch bản thương hiệu nay tham gia `is_running()` và
+`shutdown()`; unit test hiển thị cô lập I/O nền và teardown widget xác định.
+Giới hạn wait 3 giây của trang này vẫn chưa bảo đảm worker chậm đã dừng.
+
+Sidebar `_sync_footer()` đo các phương án footer bằng Qt layout (gồm minimum,
+margin và các thành phần cố định); khi hai thẻ đều ẩn, wrapper cũng ẩn để không
+chiếm margin vô hình. Mục menu không bị ẩn; chiều cao thấp vẫn cuộn được.
+
+Không đổi contract HTTP/DB/billing. Kết quả preview vẫn là `ready_for_review`,
+không phải chấp thuận phát hành. Xem [kế hoạch và evidence gates](PLAN_STABILIZATION_2026-12-02.md).
+
 ## 1. Tổng quan hệ thống
 
 VoxDub Studio là ứng dụng desktop Windows lồng tiếng Việt tự động cho video nước ngoài

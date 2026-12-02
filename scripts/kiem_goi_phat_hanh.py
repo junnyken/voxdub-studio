@@ -549,6 +549,24 @@ def mot_luot_dub_bang_goi(exe: Path, video: Path, hop: Path, bang_chung: Path,
     trong `kiem_chay_that.py`, và dùng lại chính hàm ghi của tệp đó.
     """
     bao_cao: list[str] = []
+    # Additive to both clean/upgrade gates, including workflow_dispatch dry-run.
+    # chay_exe enforces an extracted executable outside the source checkout.
+    storyboard_bc = bang_chung / "storyboard"
+    storyboard_run, storyboard = chay_exe(
+        exe, ["--tu-kiem-storyboard", "--bang-chung", str(storyboard_bc)],
+        storyboard_bc, timeout_s)
+    _doi_ma(storyboard_run, storyboard, "storyboard renderer")
+    if (not storyboard.get("ok") or not storyboard.get("frozen")
+            or Path(storyboard.get("executable", "")).resolve() != exe.resolve()):
+        raise Hong("Storyboard evidence does not prove the candidate frozen exe")
+    if set(storyboard.get("tools") or {}) != {"ffmpeg", "ffprobe"}:
+        raise Hong("Storyboard evidence missing media tool paths")
+    if not trong_vung(storyboard.get("renderer_file", ""), str(exe.parent)):
+        raise Hong("Storyboard renderer outside candidate package")
+    for tool in storyboard["tools"].values():
+        if not any(trong_vung(tool, root) for root in goc_cho_phep):
+            raise Hong(f"Storyboard media tool outside allowed sandbox: {tool}")
+    bao_cao.append("storyboard: frozen renderer, duration and scene colors verified")
     thu_muc_ra = hop / "ra"
     thu_muc_ra.mkdir(parents=True, exist_ok=True)
     # Cùng lý do với cổng kiểm mã nguồn (release.yml): kiểm ĐƯỜNG CHẠY chứ

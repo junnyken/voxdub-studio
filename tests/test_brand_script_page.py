@@ -11,10 +11,12 @@ câu chung thì người dùng không biết mình có làm gì được không)
 from __future__ import annotations
 
 import pytest
+from unittest.mock import Mock
 
 pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
 
 from autodub_gui.pages import brand_script_page as bsp  # noqa: E402
 
@@ -36,8 +38,38 @@ def _qapp():
 
 
 @pytest.fixture()
-def page():
-    return bsp.BrandScriptPage(lambda: object())
+def page(monkeypatch, _qapp):
+    # Rendering tests must not start catalog I/O merely by constructing a page.
+    worker = Mock()
+    worker.isRunning.return_value = False
+    monkeypatch.setattr(bsp, "BrandScriptWorker", Mock(return_value=worker))
+    widget = bsp.BrandScriptPage(lambda: object())
+    try:
+        yield widget
+    finally:
+        widget.shutdown()
+        widget.close()
+        widget.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_constructor_catalog_is_isolated(page):
+    bsp.BrandScriptWorker.assert_called_once_with("catalog_chi_dao", parent=page)
+    page._worker_catalog.start.assert_called_once_with()
+    assert not page._worker_catalog.isRunning()
+
+
+def test_shutdown_waits_for_running_catalog(page):
+    worker = page._worker_catalog
+    worker.isRunning.return_value = True
+    def finish(timeout):
+        worker.isRunning.return_value = False
+        return True
+    worker.wait.side_effect = finish
+    assert page.is_running()
+    page.shutdown()
+    worker.wait.assert_called_once_with(3000)
+    assert not page.is_running()
 
 
 # ----------------------------------------------------- cửa sang H4 ---------

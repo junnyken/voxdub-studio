@@ -29,3 +29,16 @@ def test_renderer_accepts_explicit_approved_asset(tmp_path):
     path.write_text(json.dumps(board), encoding="utf-8")
     plan = render_storyboard(str(path), str(tmp_path / "out.mp4"), asset_root=str(approved))
     assert plan["status"] == "ready_for_review"
+
+
+@pytest.mark.parametrize("field,value", [("duration_s", float("nan")),
+    ("duration_s", float("inf")), ("duration_s", 0), ("clip_start_s", -1),
+    ("clip_end_s", 0), ("clip_end_s", float("inf"))])
+def test_invalid_timing_rejected_before_output(tmp_path, field, value):
+    import json
+    scene = {"duration_s": 1, "asset": "missing.mp4", field: value}
+    path = tmp_path / "board.json"
+    path.write_text(json.dumps({"scenes": [scene]}))
+    with pytest.raises(StoryboardRenderError, match="duration/clip"):
+        render_storyboard(str(path), str(tmp_path / "out.mp4"), asset_root=str(tmp_path))
+    assert not (tmp_path / "out.scenes").exists()

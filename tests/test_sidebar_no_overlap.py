@@ -145,3 +145,29 @@ def test_lan_chuot_tren_menu_van_cuon_duoc():
     for ds, ten in ((sb.nav, "chính"), (sb.nav_tools, "CÔNG CỤ"),
                     (sb.nav2, "HỆ THỐNG")):
         assert lan(ds.viewport()) > 0, f"lăn chuột trên danh sách {ten} không cuộn"
+
+
+@pytest.mark.parametrize("co_vi_vox", [True, False])
+def test_footer_resize_theo_kich_thuoc_layout(co_vi_vox):
+    """Thẻ nhường cả margin, rồi hiện lại khi đủ chỗ; resize không dao động."""
+    host, sb = _sidebar(co_vi_vox)
+    for height in (1400, 1000, 400, 1400, 1000):
+        _dat_chieu_cao(host, sb, height)
+        cards_visible = (sb.status_card.isVisibleTo(sb),
+                         sb._user_card.isVisibleTo(sb))
+        assert sb._card_wrap.isVisibleTo(sb) == any(cards_visible)
+        if any(cards_visible):
+            layout = sb._card_wrap.layout()
+            assert sb._card_wrap.height() >= layout.totalMinimumSize().height()
+            assert sb._nav_scroll.verticalScrollBar().maximum() == 0
+        if height == 1400:
+            assert cards_visible == (True, True)
+        elif height == 400:
+            assert cards_visible == (False, False)
+            assert sb._nav_scroll.verticalScrollBar().maximum() > 0
+        for _ in range(3):
+            sb._sync_footer()
+            QApplication.processEvents()
+            assert cards_visible == (sb.status_card.isVisibleTo(sb),
+                                      sb._user_card.isVisibleTo(sb))
+    host.close()

@@ -720,6 +720,12 @@ class MainWindow(QMainWindow):
         return Settings.load(override=True)
 
     def closeEvent(self, event) -> None:  # noqa: N802 — theo quy ước của Qt
+        # Storyboard ffmpeg has no cancellation API. Keep the event loop and
+        # owner alive until finished, including the force-close path.
+        if any(getattr(p, "defer_close", lambda: False)()
+               for p in self._built_pages()):
+            event.ignore()
+            return
         running = [p for p in self._built_pages()
                    if hasattr(p, "is_running") and p.is_running()]
         if running and not self._force_close:

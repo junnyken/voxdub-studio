@@ -1,5 +1,7 @@
 # PLAN.md — Roadmap nâng cấp VoxDub Studio
 
+> **Kế hoạch hiện tại (02/12/2026):** [Stabilization desktop, local regression và evidence gates](PLAN_STABILIZATION_2026-12-02.md). Lịch sử bên dưới được giữ nguyên.
+
 Cấu trúc theo `MINI_SPEC_PLAYBOOK.md` (repo root). Mỗi mục dưới đây là **1 MINI-SPEC**
 độc lập, đủ chi tiết để bắt tay code ngay. Không mini-spec nào được mở rộng phạm vi
 ngoài gap đã xác nhận trong chính nó — muốn thêm việc thì mở mini-spec mới, không nhét

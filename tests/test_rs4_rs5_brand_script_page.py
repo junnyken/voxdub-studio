@@ -15,10 +15,12 @@ trạng thái sau khi cơ sở của nó đã mất**.
 from __future__ import annotations
 
 import pytest
+from unittest.mock import Mock
 
 pytest.importorskip("PySide6")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtCore import QCoreApplication, QEvent  # noqa: E402
 
 from autodub_gui.pages import brand_script_page as bsp  # noqa: E402
 
@@ -29,7 +31,18 @@ def _qapp():
 
 
 @pytest.fixture()
-def page(monkeypatch):
+def page(monkeypatch, _qapp):
+    # Stub catalog only; preserve real workers for every other action.
+    real_worker = bsp.BrandScriptWorker
+
+    def worker_for_action(action, *args, **kwargs):
+        if action == "catalog_chi_dao":
+            worker = Mock()
+            worker.isRunning.return_value = False
+            return worker
+        return real_worker(action, *args, **kwargs)
+
+    monkeypatch.setattr(bsp, "BrandScriptWorker", worker_for_action)
     # Không cho trang tự gọi máy chủ trong test — chỉ đếm số lượt nó XIN gọi.
     p = bsp.BrandScriptPage(lambda: object())
     p._so_lan_tai_lai = 0
@@ -37,7 +50,13 @@ def page(monkeypatch):
     def _gia_list():
         p._so_lan_tai_lai += 1
     monkeypatch.setattr(p, "_list_scripts", _gia_list)
-    return p
+    try:
+        yield p
+    finally:
+        p.shutdown()
+        p.close()
+        p.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 # ------------------------------------------------------------------ RS-4 ---

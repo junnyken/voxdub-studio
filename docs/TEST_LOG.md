@@ -20678,3 +20678,140 @@ passed**, 4 skipped (3.251 → 3.285), mã thoát thật 0.
 **Chứng minh đỏ:** đặt `SO_KHUNG_TOI_DA = 999999` (tức bỏ trần) → **2 test
 ĐỎ**, khôi phục → 34 xanh. Không có bước này thì không biết bộ test đang đo
 trần hay đang đo trùng hợp.
+
+## STAB-2026-12-02 — Storyboard save/render và baseline desktop
+
+### Summary / Audit Before Build
+
+User giao hoàn thiện plan rồi thực thi. Kế hoạch hiện hành:
+`docs/PLAN_STABILIZATION_2026-12-02.md`. Baseline source SHA `da35df0`.
+Không deploy/public release hay gọi AI trả phí trong lượt này.
+
+Môi trường ban đầu thiếu `libEGL.so.1` và ffmpeg: pytest exit 4.
+Main chạy `bash scripts/cai_moi_truong_test.sh` thành công; Python 3.12.3,
+ffmpeg/ffprobe 6.1.1. Full pytest trước sửa crash exit 139, có
+`QThread: Destroyed while thread is still running`; nhóm brand profile/script
+riêng tái hiện exit 134. Constructor trang script tải catalog thật trong unit
+test, thiếu teardown và catalog không được tính trong lifecycle trang.
+
+### Design Choice / Changed Files
+
+- Storyboard editor lưu snapshot deep-copy đã validate qua helper atomic;
+  clear clip-end không giữ số cũ, lỗi lưu/validation không dispatch render.
+- QThread gọi trực tiếp renderer Python, không gọi console `voxdub` qua PATH;
+  busy/progress indeterminate, tín hiệu success/error/finished và chặn job trùng.
+- Giữ worker đến finished; hoãn đóng MainWindow khi render đang chạy.
+  Renderer chưa có cancel/timeout; aboutToQuit chờ, không terminate QThread.
+- PyInstaller thêm renderer; preparation script fail nếu module bắt buộc vắng,
+  và ghi rõ không thay thế kiểm thử Windows exe.
+- Brand-script unit fixture cô lập catalog I/O và teardown xác định; lifecycle
+  trang tính catalog. Giữ giới hạn wait 3 giây cũ, chưa bảo đảm worker chậm dừng.
+- Không đổi HTTP/DB/billing contract. Wording trạng thái mới được gom hằng và
+  đánh dấu `[ĐỀ XUẤT — chờ duyệt]` trong code.
+
+### Tests / Local Verification
+
+- Worker cô lập crash: profile + script **38 passed**, exit 0.
+- Main chạy `.venv-test/bin/python -m pytest tests/test_storyboard_editor.py
+  tests/test_storyboard_renderer.py tests/test_brand_script_page.py
+  tests/test_brand_profile_page.py -q --disable-warnings`: **65 passed**, exit 0.
+- Có render ffmpeg thật qua GUI worker: hai clip màu local, chỉnh asset/thời lượng
+  ngay trên bảng; ffprobe xác nhận 32×32, 30fps, 1.4s ±2 frame; decode frame kiểm
+  đúng thứ tự xanh/đỏ. Đường dẫn có khoảng trắng và tiếng Việt. Đây là fixture
+  kỹ thuật, không phải số liệu marketing hay bằng chứng chất lượng AI.
+- Test Qt timer trong render, duplicate, error/success, close deferral, join,
+  save cancel/write/atomic-replace failure và preservation unknown fields.
+- Backend `npm --prefix control_server test`: **852 passed, 1 skipped, 0 failed**,
+  exit 0. Website `npm --prefix website test`: **79 passed**, exit 0;
+  `npm --prefix website run build`: success, exit 0.
+- `bash scripts/verify_windows_release.sh`, `py_compile` và `git diff --check`:
+  pass. Đối chứng âm trên chuỗi spec trong RAM: bỏ `storyboard_renderer` làm điều
+  kiện inclusion trả false, không sửa file repo. Preparation chưa phải artifact proof.
+- Full Python hậu sửa: **chưa đạt**, exit 134 ở khoảng 40%; đã có một failure
+  trước khi abort. Stack còn hai catalog worker ở DNS/HTTP. Đang chạy `-x -vv`
+  để lấy failure đầu tiên và cô lập thêm các module H4/H6/RS4 dựng trang script.
+  Không coi targeted pass là full pass.
+
+- Lượt diagnostic `-x -vv` đi đến 63% rồi abort tại fixture RS4/RS5 cũ
+  (exit 134, GC trong lúc dựng trang); tiến trình đã import fixture trước khi
+  worker sửa file, nên không tính là kiểm bản fixture mới. Không có assertion
+  failure trước abort ở lượt này (FEATURES đã được sửa trong khi lượt chạy diễn ra).
+- Bắt đầu chạy gộp 8 module: H4/H6/RS4, FEATURES, storyboard editor/renderer,
+  brand script/profile; chỉ một pytest, để kiểm bản fixture mới trước full suite.
+- Lượt chạy gộp 8 module sau khi sửa: **93 passed in 6.06s**, exit 0.
+  Đã khởi chạy lại full suite từ đầu bằng fixture mới, chưa ghi pass.
+- Full Python mới sau toàn bộ fixture: **3347 passed, 4 skipped, 1 failed,
+  2 warnings**, 523.61s, **exit 1**; đã chạy hết không crash. Failure duy nhất:
+  `tests/test_sidebar_no_overlap.py::test_the_day_nhuong_cho_truoc_khi_phai_cuon`:
+  chiều cao 1000px, scrollbar maximum=2 thay vì 0. Đang sửa responsive sidebar
+  trong đúng scope, giữ assertion không cuộn và không ẩn mục điều hướng.
+- Sidebar worker ghi partial patch rồi lỗi `codex_turn_failed`; main rà diff
+  và chạy trực tiếp **20 passed in 1.49s**, exit 0. Giữ mọi assertion cũ; thêm
+  kiểm resize 1400→1000→400→1400→1000 ở cả hai chế độ account và ổn định sau
+  nhiều `_sync_footer()`. Bản sửa đo footer bằng Qt layout thật và ẩn wrapper
+  khi không thẻ nào hiện, bỏ margin vô hình còn chiếm chỗ; không ẩn menu.
+- Main đo GUI offscreen riêng: không account ở 1000px scroll=0, footer ẩn,
+  version còn hiện; 700px scroll=294, 400px scroll=594. Có account ở 1000px
+  scroll=42 (thêm mục, vẫn cuộn tới được), 1400px scroll=0/cả footer hiện;
+  resize về 1000px ổn định. Không hứa mọi chế độ đều không cuộn ở 1000px.
+- Final recheck backend **852 pass/1 skip**, website **79 pass**, build success,
+  tất cả exit 0 sau các thay đổi cuối.
+- **Kết quả full Python cuối sau sửa sidebar:** `.venv-test/bin/python -m pytest
+  tests -q --disable-warnings -ra`: **3350 passed, 4 skipped, 2 warnings**, 606.14s,
+  **exit 0**. Không crash hoặc failure.
+- Lý do skip: 3 case `test_no_console_flash.py` chỉ có ý nghĩa trên Windows;
+  1 case `test_ten_khong_ton_tai.py:39` thiếu `pyflakes`. Main cài pyflakes 4.1.0
+  trong venv test, chạy lại module `test_ten_khong_ton_tai.py`: **2 passed,
+  1 warning**, exit 0 (8.12s). Warning là invalid escape `\\s` ở source được parse;
+  không cộng hai lượt thành một kết quả full-suite mới.
+- **Nghiệm thu local: đạt** trong scope stabilization. Windows artifact và cloud
+  vẫn blocked/unverified như mục dưới; chưa commit/push/tag/publish/deploy.
+- Worker bổ sung đã sửa fixture H4/H6/RS4: chỉ stub action `catalog_chi_dao`,
+  không phát dữ liệu success giả; giữ worker thật cho action khác. Retain QApplication
+  và shutdown/close/deleteLater widget xác định; main đã rà diff/py_compile,
+  chưa ghi test pass khi diagnostic pytest còn chạy.
+- Rà tài liệu thấy FEATURES ghi 22 trang trong khi `PAGE_COUNT=23`; đồng bộ
+  thành 23, không sửa assertion trong test kiểm tài liệu.
+- Main offscreen dựng `QApplication` và `StoryboardEditorPage`, kiểm bảng rỗng,
+  shutdown/close: exit 0, không mạng. Đây chỉ là startup GUI source.
+- Smoke source offline `kiem_chay_that.py --den-cuoi --timeout 300`
+  trên `mau_kiem_chay.mp4`, khóa Hugging Face/Transformers offline và dịch tay:
+  **exit 0**. Nghe 8 câu; ngôn ngữ en-US 97%; prompt có tên ngôn ngữ và luật đọc
+  hiểu; resume qua giọng đọc và ghép video. Output 614 KB, audio AAC,
+  mean volume **-19.9 dB**, duration **52.8s** bằng nguồn **52.8s**.
+  Đây là smoke source dùng bản dịch tay do harness cung cấp, không chấm chất lượng
+  dịch AI hay chứng minh exe Windows. Thư mục tạm được harness dọn mặc định.
+
+### Remote / Windows / Remaining Limits
+
+- HTTPS app `/health` 200: version `3.17.22`, commit `d08aeb0fb4f3`, DB connected.
+- Host worker ghi trong CI có chứng chỉ hết hạn `2026-11-15T23:59:59Z` (openssl);
+  curl chuẩn báo expired, không bypass TLS. Chưa kết luận worker process chết.
+- MCP Vibe Host hiện không liệt kê VoxDub (`list_projects(q=voxdub)` rỗng;
+  `list_stacks` chỉ SEO), chưa xác nhận được mapping/quyền quản lý worker.
+- Latest public release `v3.17.22` ngày 28/09; không push/tag/publish trong lượt này.
+- Chưa có runner Windows/artifact ứng viên đã chạy; clean/upgrade/packaged render
+  vẫn blocked. Chưa chạy full AI dub thật hoặc cloud job end-to-end trong lượt này.
+- Lượt tiếp theo yêu cầu làm nốt plan: phát hiện I0 artifact gates chưa kiểm
+  storyboard renderer mới. Bổ sung `autodub_gui/tu_kiem_storyboard.py` và dispatch
+  `--tu-kiem-storyboard`; chỉ frozen Windows mới được `ok=true`. Source/non-Windows
+  bị từ chối exit 4; fixture màu được tạo local, kiểm dimension/duration/frame order
+  và human-review. Artifact clean/upgrade gate gọi candidate exe và kiểm provenance
+  renderer/tool paths trước dub hiện có. Không sửa điều kiện publish workflow.
+- Main chạy `test_packaged_storyboard_smoke.py`, `test_storyboard_editor.py`,
+  `test_storyboard_renderer.py`, `test_kiem_goi_phat_hanh.py`: **117 passed**,
+  exit 0 (4.85s); `git diff --check` pass. Đây là targeted hậu thay đổi gate,
+  full 3350 pass ở trên thuộc baseline trước thay đổi gate, không ghi thành full
+  regression mới. Native Sol báo nhóm khác 130 pass; main chỉ dùng 117 đã tự chạy.
+- GitHub public workflow history: latest release run `36391675216` success ở
+  `d08aeb0fb4f3` ngày 28/09, không chứng minh candidate hiện tại. MCP tra ID worker
+  ghi trong CI trả `PROJECT_NOT_FOUND`; chưa xác minh tài nguyên quản lý cloud.
+- Full regression sau thêm packaged-storyboard gate: **3356 passed, 3 skipped,
+  2 warnings**, 519.00s, **exit 0**. Cả ba skip chỉ dành Windows.
+- User yêu cầu đưa thẳng GitHub main và xác nhận cho phép auto-deploy hiện có.
+  Main fetch/kiểm merge-base: remote main `c04e6694e477` là ancestor của local;
+  chỉ push fast-forward, không force/tag/publish. Tiếp theo chạy Windows dry-run
+  đúng candidate và đọc bằng chứng; chưa được coi gate Windows đã đạt.
+- Native Sol plan và brand crash worker thành công; worker implementation storyboard
+  ghi partial changes rồi lỗi `codex_turn_failed`. Main đã đọc diff, chạy targeted
+  và package checks, không sử dụng claim hoàn tất từ worker lỗi.

@@ -328,25 +328,34 @@ class Sidebar(QFrame):
         chuyện dễ dùng — phải cuộn mới thấy mục quen tay thì khó chịu hơn là
         tạm giấu thẻ trạng thái/tài khoản, nên thẻ nhường chỗ trước.
 
-        Tính theo `sizeHint` của phần nội dung bên trong vùng cuộn chứ không
-        theo `sizeHint` của cả thanh bên: thanh bên giờ co được sát 0 nên số
-        đó không còn nói lên thanh bên CẦN bao nhiêu. Mọi số hạng ở đây đều
-        độc lập với việc thẻ đang hiện hay ẩn, nên không có vòng lặp bật/tắt.
+        Đo các phương án bằng layout thật (gồm margin, spacing và minimum),
+        không cộng chiều cao thẻ bằng tay. Khi cả hai thẻ ẩn, ẩn cả wrapper
+        để margin đáy của nó không tiếp tục chiếm chỗ điều hướng.
         """
         if self._icon_only:
             return
-        can_dung = self._nav_scroll.widget().sizeHint().height()
-        co_dinh = (self._brand.sizeHint().height() + tokens.SP_1
-                   + self._version.sizeHint().height())
-        cao_status = self.status_card.sizeHint().height() + tokens.SP_2
-        cao_user = self._user_card.sizeHint().height() + tokens.SP_2
+        root = self.layout()
+        nav_body = self._nav_scroll.widget()
+        can_dung = max(nav_body.sizeHint().height(),
+                       nav_body.minimumSizeHint().height())
+        co_dinh = root.contentsMargins().top() + root.contentsMargins().bottom()
+        for i in range(root.count()):
+            item = root.itemAt(i)
+            if item.widget() in (self._nav_scroll, self._card_wrap):
+                continue
+            co_dinh += max(item.sizeHint().height(), item.minimumSize().height())
         con_lai = self.height() - co_dinh - can_dung
-        show_status = con_lai >= cao_status + cao_user
-        show_user = show_status or con_lai >= cao_user
-        if show_status != self.status_card.isVisibleTo(self):
+        card_layout = self._card_wrap.layout()
+        for show_status, show_user in ((True, True), (False, True), (False, False)):
             self.status_card.setVisible(show_status)
-        if show_user != self._user_card.isVisibleTo(self):
             self._user_card.setVisible(show_user)
+            card_layout.invalidate()
+            cao_the = (max(card_layout.totalSizeHint().height(),
+                           card_layout.totalMinimumSize().height())
+                       if show_user else 0)
+            if cao_the <= con_lai or not show_user:
+                self._card_wrap.setVisible(show_user)
+                break
 
     def set_width_mode(self, width: int) -> None:
         """Đổi giữa chế độ đầy đủ và chế độ chỉ hiện biểu tượng."""

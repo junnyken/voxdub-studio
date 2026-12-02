@@ -6,6 +6,7 @@ must explicitly reference an asset under the approved Mắt Bão asset root.
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 from pathlib import Path
@@ -42,12 +43,37 @@ def validate_storyboard_assets(storyboard: dict[str, Any], asset_root: str) -> l
     return errors
 
 
+# [ĐỀ XUẤT — chờ duyệt] Shared validation error copy.
+INVALID_TIMING = "{scene} duration/clip không hợp lệ"
+
+
+def validate_storyboard_timing(board: dict[str, Any]) -> None:
+    """Shared editor/renderer validation, before saving or creating outputs."""
+    scenes = board.get("scenes") or []
+    if not scenes:
+        raise StoryboardRenderError("Storyboard không có scenes")
+    for index, scene in enumerate(scenes, 1):
+        try:
+            duration = float(scene.get("duration_s", 0))
+            start = float(scene.get("clip_start_s") or 0)
+            end = scene.get("clip_end_s")
+            end = float(end) if end is not None else None
+            valid = (math.isfinite(duration) and duration > 0
+                     and math.isfinite(start) and start >= 0
+                     and (end is None or (math.isfinite(end) and end > start)))
+        except (TypeError, ValueError, OverflowError):
+            valid = False
+        if not valid:
+            raise StoryboardRenderError(INVALID_TIMING.format(scene=scene.get("scene_id", index)))
+
+
 def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str,
                       voice_path: str | None = None, width: int = 1080,
                       height: int = 1080) -> dict[str, Any]:
     with open(storyboard_path, encoding="utf-8") as handle:
         payload = json.load(handle)
     board = payload.get("storyboard") or payload
+    validate_storyboard_timing(board)
     errors = validate_storyboard_assets(board, asset_root)
     if errors:
         raise StoryboardRenderError("; ".join(errors))
