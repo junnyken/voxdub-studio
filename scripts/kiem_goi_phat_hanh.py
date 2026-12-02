@@ -208,6 +208,67 @@ BO_MAY_CAN = (
 )
 
 
+def moi_truong_media_local(base: dict | None = None) -> dict:
+    """Remove host media providers only in gate children; preserve OS/Python."""
+    env = dict(os.environ if base is None else base)
+    kept = []
+    essential = {Path(sys.executable).resolve().parent}
+    if env.get("SystemRoot"):
+        essential.update(Path(env["SystemRoot"]) / part for part in ("", "System32", "System32/Wbem"))
+    for entry in env.get("PATH", "").split(os.pathsep):
+        if not entry:
+            continue
+        directory = Path(entry.strip('"'))
+        if any((directory / name).is_file() for name in
+               ("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe",
+                "ffmpeg.cmd", "ffprobe.cmd", "ffmpeg.bat", "ffprobe.bat",
+                "ffmpeg.com", "ffprobe.com")):
+            if os.name == "nt" and directory.resolve() in {p.resolve() for p in essential}:
+                raise Hong(f"resolve: host media tools share required OS/Python PATH directory: {directory}")
+            continue
+        kept.append(entry)
+    env["PATH"] = os.pathsep.join(kept)
+    return env
+
+
+def cai_media_local(cai: Path, script: Path, evidence: Path, timeout: int) -> None:
+    """Provision through the packaged candidate installer, never host copies."""
+    evidence.mkdir(parents=True, exist_ok=True)
+    if not script.is_file() or trong_vung(str(script), str(GOC_REPO)):
+        raise Hong(f"provision: missing packaged installer outside source: {script}")
+    command = [sys.executable, str(script), "--require-local"]
+    start = time.monotonic()
+    manifest = {"installer": str(script.resolve()), "installer_sha256": bam_tep(str(script)),
+                "bin": str((cai / "bin").resolve()), "ok": False}
+    try:
+        run = subprocess.run(command, cwd=str(cai), env=moi_truong_media_local(),
+                             capture_output=True, text=True, encoding="utf-8",
+                             errors="replace", timeout=timeout)
+        ghi_nhat_ky_tien_trinh(evidence, "provision-media", command, run,
+                              time.monotonic() - start)
+        manifest["returncode"] = run.returncode
+        if run.returncode:
+            raise Hong(f"provision: {script}: exit {run.returncode}; see {evidence}")
+        tools = {}
+        for name in ("ffmpeg", "ffprobe"):
+            tool = cai / "bin" / (name + (".exe" if os.name == "nt" else ""))
+            if not tool.is_file() or not trong_vung(str(tool.resolve()), str(cai / "bin")):
+                raise Hong(f"validate pair: invalid local tool {tool}")
+            tools[name] = {"path": str(tool.resolve()), "sha256": bam_tep(str(tool))}
+        manifest.update(ok=True, tools=tools)
+    except subprocess.TimeoutExpired as exc:
+        for suffix, content in (("stdout", exc.stdout), ("stderr", exc.stderr)):
+            if isinstance(content, bytes):
+                content = content.decode("utf-8", "replace")
+            (evidence / f"provision-media.{suffix}.log").write_text(content or "", encoding="utf-8")
+        manifest["timeout"] = True
+        raise Hong(f"provision: timeout after {timeout}s: {script}") from exc
+    finally:
+        manifest["duration_s"] = time.monotonic() - start
+        (evidence / "media-provision.json").write_text(
+            json.dumps(manifest, indent=2), encoding="utf-8")
+
+
 def cai_bo_may(thu_muc_cai: Path, cach: str, timeout_s: int,
                nhan: str = "", thu_muc_script: Path | None = None,
                bang_chung: Path | None = None, ma_ghi: str = "") -> list[str]:
@@ -332,7 +393,9 @@ def chay_exe(exe: Path, tham_so: list[str], bang_chung: Path,
                     "chứng sẽ biến mất không một tiếng động.")
 
     bang_chung.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
+    # Hermetic PATH is a Windows artifact gate requirement. Linux source
+    # harness fixtures still need shared /usr/bin for their shell and OS tools.
+    env = moi_truong_media_local() if os.name == "nt" else dict(os.environ)
     # Tiến trình con ghi nhật ký tiếng Việt ra ỐNG (không phải console) nên
     # Python rơi về bảng mã của máy (cp1252 trên Windows) rồi bộ lái giải mã
     # bằng UTF-8 → chữ vỡ. Cùng gốc với D1f; đặt trước khi exe khởi động mới
@@ -340,6 +403,7 @@ def chay_exe(exe: Path, tham_so: list[str], bang_chung: Path,
     env.setdefault("PYTHONUTF8", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.update(moi_truong or {})
+    (bang_chung / "result.json").unlink(missing_ok=True)
     bat_dau = time.time()
     try:
         kq = subprocess.run([str(exe), *tham_so], cwd=str(exe.parent), env=env,
@@ -563,6 +627,8 @@ def mot_luot_dub_bang_goi(exe: Path, video: Path, hop: Path, bang_chung: Path,
         raise Hong("Storyboard evidence missing media tool paths")
     if not trong_vung(storyboard.get("renderer_file", ""), str(exe.parent)):
         raise Hong("Storyboard renderer outside candidate package")
+    if len({str(Path(t).resolve().parent) for t in storyboard["tools"].values()}) != 1:
+        raise Hong("Storyboard media tool pair belongs to different installations")
     for tool in storyboard["tools"].values():
         if not any(trong_vung(tool, root) for root in goc_cho_phep):
             raise Hong(f"Storyboard media tool outside allowed sandbox: {tool}")
@@ -663,6 +729,8 @@ def che_do_sach(args, bang_chung: Path) -> list[str]:
     bao_cao.append("trước khi cài: báo thiếu đúng bộ máy "
                    f"{ket.get('bo_may_thieu')}, không nhận vơ bản cũ")
 
+    cai_media_local(cai, cai / "scripts" / "setup_ffmpeg.py",
+                    bang_chung / "media", args.timeout)
     bao_cao += cai_bo_may(cai, args.cai_dat, args.timeout,
                           nhan=f"BẢN ỨNG VIÊN {Path(args.zip).name}",
                           bang_chung=bang_chung, ma_ghi="ung-vien")
@@ -876,7 +944,7 @@ def _ghi_nguon(bang_chung: Path, ho_so: dict) -> None:
 
 #: Trình cài lấy từ GÓI ỨNG VIÊN để gieo bộ máy cho bản cũ, cùng module dùng
 #: chung của chúng (thiếu `_python_ho_tro.py` là chết ngay dòng import).
-TRINH_CAI_GIEO = ("setup_whisper.py", "setup_vieneu.py", "_python_ho_tro.py")
+TRINH_CAI_GIEO = ("setup_whisper.py", "setup_vieneu.py", "setup_ffmpeg.py", "_python_ho_tro.py")
 
 #: Thư mục TẠM trong bản cũ để đặt trình cài gieo. Đặt ở cấp 1 là cố ý:
 #: `setup_*.py` suy ra thư mục cài bằng `dirname(dirname(__file__))`, nên để ở
@@ -940,6 +1008,8 @@ def gieo_bo_may_ban_cu(cu: Path, zip_ung_vien: Path, args,
                             "sha256": bam_tep(str(dich)),
                             "byte": dich.stat().st_size})
 
+    cai_media_local(cu, goc_gieo / "setup_ffmpeg.py",
+                    bang_chung / "media-seed", args.timeout)
     bao_cao = cai_bo_may(cu, "script", args.timeout,
                          nhan=f"BẢN CŨ {Path(zip_ung_vien).name} gieo bộ máy",
                          thu_muc_script=goc_gieo, bang_chung=bang_chung,
@@ -983,11 +1053,6 @@ def _dung_ban_cu(nguon_zip: Path, thu_muc: Path, args,
     """
     cu = giai_nen(nguon_zip, thu_muc)
     gieo_bo_may_ban_cu(cu, Path(args.zip), args, Path(bang_chung))
-    (cu / "bin").mkdir(exist_ok=True)
-    for ten in ("ffmpeg", "ffprobe"):
-        that = shutil.which(ten)
-        if that:
-            shutil.copy2(that, cu / "bin" / Path(that).name)
     # `.env` KHÔNG phải của production: token giả, và chính nó là mồi cho
     # phép kiểm che bí mật ở cuối.
     (cu / ".env").write_text(
@@ -1035,9 +1100,10 @@ def che_do_nang_cap(args, bang_chung: Path) -> list[str]:
     # 1) Khởi động bản mới theo ĐƯỜNG THẬT của người dùng (chế độ tự kiểm sẵn
     #    có: dựng GUI rồi ghi smoke_test_result.json). Đây là đường duy nhất
     #    chạy phép chép `.env` của bản cũ sang (app.py:1050).
+    (moi / "smoke_test_result.json").unlink(missing_ok=True)
     bat_dau_smoke = time.time()
     kq_smoke = subprocess.run([str(moi / "VoxDub.exe")],
-                              cwd=str(moi), env=dict(os.environ,
+                              cwd=str(moi), env=dict(moi_truong_media_local(),
                                                      AUTODUB_SMOKE="1"),
                               capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=600)

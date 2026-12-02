@@ -5,6 +5,8 @@ not downloaded media. The renderer is the same function used by the GUI worker.
 """
 from __future__ import annotations
 
+import hashlib
+import array
 import argparse
 import json
 from pathlib import Path
@@ -26,6 +28,18 @@ def exercise(root: Path) -> dict:
     tools = {name: shutil.which(name) for name in ("ffmpeg", "ffprobe")}
     if not all(tools.values()):
         raise RuntimeError("Missing ffmpeg/ffprobe")
+    tools = {name: str(Path(path).resolve()) for name, path in tools.items()}
+    if len({str(Path(path).parent) for path in tools.values()}) != 1:
+        raise RuntimeError("Media tool pair belongs to different installations")
+    tool_evidence = {}
+    for name, path in tools.items():
+        version = subprocess.check_output([path, "-version"], timeout=60).decode("utf-8", "replace")
+        tool_evidence[name] = {"path": path, "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest(),
+                               "version": version}
+    voice = assets / "tone.wav"
+    subprocess.run([tools["ffmpeg"], "-v", "error", "-y", "-f", "lavfi",
+                    "-i", "sine=frequency=440:duration=1.2", str(voice)],
+                   check=True, capture_output=True, timeout=60)
     scenes = []
     for color in ("red", "blue"):
         clip = assets / f"{color}.mp4"
@@ -37,8 +51,10 @@ def exercise(root: Path) -> dict:
     board = root / "storyboard.json"
     board.write_text(json.dumps({"scenes": scenes}), encoding="utf-8")
     output = root / "preview.mp4"
+    output.unlink(missing_ok=True)
     result = render_storyboard(str(board), str(output), asset_root=str(assets),
-                               width=160, height=90)
+                               width=160, height=90, voice_path=str(voice),
+                               ffmpeg_path=tools["ffmpeg"], timeout_s=60)
     probe = json.loads(subprocess.check_output(
         [tools["ffprobe"], "-v", "error", "-show_streams", "-show_format",
          "-of", "json", str(output)], timeout=60))
@@ -47,6 +63,14 @@ def exercise(root: Path) -> dict:
         raise RuntimeError("Wrong output dimensions")
     if abs(float(probe["format"]["duration"]) - 1.2) > 2 / 30:
         raise RuntimeError("Wrong output duration")
+    if video["avg_frame_rate"] != "30/1":
+        raise RuntimeError("Wrong output FPS")
+    audio = subprocess.check_output(
+        [tools["ffmpeg"], "-v", "error", "-i", str(output), "-map", "0:a:0",
+         "-f", "s16le", "-ac", "1", "-"], timeout=60)
+    samples = array.array("h", audio)
+    if not samples or max(abs(value) for value in samples) < 100:
+        raise RuntimeError("Missing/silent rendered audio")
     frames = []
     for timestamp, channel in ((0.3, 0), (0.9, 2)):
         pixel = subprocess.check_output(
@@ -61,6 +85,7 @@ def exercise(root: Path) -> dict:
         raise RuntimeError("Missing human review status")
     return {"renderer": "storyboard_renderer.render_storyboard",
             "renderer_file": str(Path(storyboard_renderer.__file__).resolve()), "render": result,
+            "tool_evidence": tool_evidence, "audio_peak": max(abs(v) for v in samples),
             "probe": probe, "frames_rgb": frames, "tools": tools}
 
 

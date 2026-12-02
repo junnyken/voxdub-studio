@@ -1,5 +1,30 @@
 # TEST_LOG.md — VoxDub Studio
 
+## I0-SB-FF — implementation FFmpeg sandbox (02/12/2026)
+
+- Baseline Windows run 46842889443: exe storyboard rc=0 nhưng provenance chặn
+  Chocolatey FFmpeg ngoài sandbox. Không nới allowed roots.
+- Installer thêm `--require-local`, validate cặp executable/version/capability,
+  staging trước publish và rollback khi exception. Giới hạn tải/probe hữu hạn;
+  không bảo đảm power-loss atomic hai file. Default vẫn dùng system pair hợp lệ.
+- Clean provision từ installer trong candidate; upgrade seed dùng installer
+  candidate đặt trong bản cũ, không copy system shim. Windows gate bỏ host media
+  providers khỏi PATH của child; không thay PATH toàn hệ thống hoặc old/bin injection.
+- Diagnostic ghi hash/version/path, dùng cùng ffmpeg absolute path cho renderer,
+  kiểm FPS/duration/cảnh màu/audio không silent. Xóa result/output stale.
+- Native installer worker báo 26 pass; gate worker ghi patch rồi lỗi
+  `codex_turn_failed`, main rà và chạy gộp **156 passed**, exit 0 (8.11s).
+- Website **79 passed**, build success. Backend lượt đầu 826 pass/2 module fail/
+  1 skip do ENOSPC ở mkdtemp; dọn riêng `/tmp/pytest-of-coder/pytest-63` do lượt
+  regression trước của phiên tạo (không phải pytest-current), giữ log; retry full
+  backend **852 pass/1 skip/0 fail**, exit 0.
+- Full Python: **3399 passed, 2 failed, 1 error, 3 Windows-only skipped**,
+  755.65s, exit 1. Cả 3 lỗi ở test_cli/test_d3_deploy_integrity ghi ENOSPC.
+  Retry nguyên hai module sau cleanup: **59 passed**, exit 0 (19.02s).
+  Không cộng các lượt thành một full-suite xanh; Windows CI còn phải chạy.
+- Chưa có Windows artifact sau bản sửa này; không tuyên bố clean/upgrade đạt.
+
+
 ## V0 (phát sinh ngoài kế hoạch) — Dựng lại `control_server/src/models/`
 
 **2026-08-10.** Khi bắt đầu audit-before-build cho V1 (test foundation cho

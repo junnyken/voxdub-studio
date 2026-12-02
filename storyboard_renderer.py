@@ -69,7 +69,9 @@ def validate_storyboard_timing(board: dict[str, Any]) -> None:
 
 def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str,
                       voice_path: str | None = None, width: int = 1080,
-                      height: int = 1080) -> dict[str, Any]:
+                      height: int = 1080, ffmpeg_path: str = "ffmpeg",
+                      timeout_s: float | None = None) -> dict[str, Any]:
+    run_options = {"timeout": timeout_s} if timeout_s is not None else {}
     with open(storyboard_path, encoding="utf-8") as handle:
         payload = json.load(handle)
     board = payload.get("storyboard") or payload
@@ -95,19 +97,19 @@ def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str
         start = float(scene.get("clip_start_s") or 0)
         vf = (f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
               f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,format=yuv420p")
-        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        subprocess.run([ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
                         "-ss", str(start), "-i", source, "-t", str(duration),
                         "-map", "0:v:0", "-vf", vf, "-an", "-r", "30",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-                        str(clip)], check=True)
+                        str(clip)], check=True, **run_options)
         clips.append(clip)
     concat = work / "concat.txt"
     concat.write_text("".join(f"file '{p}'\n" for p in clips), encoding="utf-8")
     visual = work / "visual.mp4"
-    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "concat",
+    subprocess.run([ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y", "-f", "concat",
                     "-safe", "0", "-i", str(concat), "-c:v", "libx264",
                     "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-                    str(visual)], check=True)
+                    str(visual)], check=True, **run_options)
     if voice_path:
         voice_candidate = Path(voice_path).resolve()
         if voice_candidate.is_file():
@@ -116,14 +118,14 @@ def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str
             voice_for_command = _approved_asset(voice_path, asset_root)
     else:
         voice_for_command = None
-    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(visual)]
+    command = [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y", "-i", str(visual)]
     if voice_for_command:
         command += ["-i", voice_for_command]
     command += ["-map", "0:v:0"]
     if voice_for_command:
         command += ["-map", "1:a:0"]
     command += ["-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", output_path]
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, **run_options)
     return {
         "schema": "voxdub.storyboard-render-result.v1",
         "status": "ready_for_review",

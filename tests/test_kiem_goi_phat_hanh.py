@@ -1030,6 +1030,13 @@ def _goi_co_trinh_cai(duong: Path, nguon: str, tien_to: str = "",
                 continue
             than = ("# module dùng chung\n" if ten.startswith("_")
                     else _THAN_TRINH_CAI.format(nguon=nguon))
+            if ten == "setup_ffmpeg.py":
+                than = ("import os\nfrom pathlib import Path\n"
+                        "assert '--require-local' in __import__('sys').argv\n"
+                        "root = Path(__file__).resolve().parent.parent / 'bin'\n"
+                        "root.mkdir(exist_ok=True)\n"
+                        "for name in ('ffmpeg', 'ffprobe'):\n"
+                        "    (root / (name + ('.exe' if os.name == 'nt' else ''))).write_bytes(b'fixture')\n")
             zf.writestr(f"{tien_to}scripts/{ten}", than)
     return duong
 
@@ -1103,7 +1110,8 @@ def test_goi_ung_vien_thieu_trinh_cai_la_HONG(tmp_path):
         bo_lai.gieo_bo_may_ban_cu(cu, goi, _ArgsGieo(goi), tmp_path / "bc")
 
 
-def test_gieo_hong_thi_van_con_nhat_ky_cua_trinh_cai(tmp_path):
+def test_gieo_hong_thi_van_con_nhat_ky_cua_trinh_cai(tmp_path, monkeypatch):
+    monkeypatch.setattr(bo_lai, "cai_media_local", lambda *a: None)
     """Gieo đỏ cũng phải đọc được VÌ SAO, không lặp lại lỗ của run trước."""
     goi = tmp_path / "ung-vien.zip"
     with zipfile.ZipFile(goi, "w") as zf:
@@ -1180,6 +1188,7 @@ def test_cong_cai_moi_cung_giu_nhat_ky_trinh_cai(tmp_path, monkeypatch):
     lặp lại đúng lỗ hổng của run 35633769008.
     """
     ghi = {}
+    monkeypatch.setattr(bo_lai, "cai_media_local", lambda *a: None)
 
     def _cai_gia(thu_muc_cai, cach, timeout_s, nhan="", thu_muc_script=None,
                  bang_chung=None, ma_ghi=""):

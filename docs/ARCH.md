@@ -26,6 +26,25 @@ chiếm margin vô hình. Mục menu không bị ẩn; chiều cao thấp vẫn 
 Không đổi contract HTTP/DB/billing. Kết quả preview vẫn là `ready_for_review`,
 không phải chấp thuận phát hành. Xem [kế hoạch và evidence gates](PLAN_STABILIZATION_2026-12-02.md).
 
+## I0-SB-FF — công cụ media trong artifact sandbox
+
+Installer FFmpeg hỗ trợ `--require-local`: không dùng cặp hệ thống thay cho bin
+local; kiểm version, return code, subtitles/libass và libx264/AAC của cặp local.
+Archive được giải vào staging và chỉ thay cặp sau khi validate; exception khi
+publish sẽ rollback. Không cam kết crash/power-loss atomic cho hai file riêng.
+
+Gate clean chạy installer từ candidate ngoài checkout; seed upgrade dùng installer
+candidate để chuẩn bị bin bản cũ, không copy Chocolatey shim. Môi trường child của
+gate Windows bỏ host media providers khỏi PATH, giữ OS/Python cần thiết. Runtime
+bình thường không bị cấm dùng FFmpeg hệ thống. Upgrade khám phá sibling bin qua
+`_frozen.init()` hiện có, không inject old/bin để giả kiểm reuse.
+
+Diagnostic ghi path/hash/version của cùng cặp công cụ thực thi; renderer nhận
+`ffmpeg_path`/`timeout_s` optional, default tương thích caller cũ. Diagnostic kiểm
+cảnh màu, thời lượng, FPS và âm thanh không im lặng; stale output/result bị loại
+trước mỗi lượt. Provenance roots không được mở rộng. Local tests không thay bằng
+chứng clean/upgrade từ Windows executable thật.
+
 ## 1. Tổng quan hệ thống
 
 VoxDub Studio là ứng dụng desktop Windows lồng tiếng Việt tự động cho video nước ngoài
