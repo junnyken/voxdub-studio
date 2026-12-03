@@ -50,6 +50,7 @@ class HomePage(BasePage):
     batch_requested = Signal()
     voices_requested = Signal()         # mở Cài đặt ở tab Giọng đọc
     settings_requested = Signal()
+    template_studio_requested = Signal()
 
     def __init__(self, settings_provider, parent: QWidget | None = None):
         super().__init__(parent)
@@ -76,6 +77,9 @@ class HomePage(BasePage):
         layout.addLayout(self._build_top_row())
         layout.addWidget(self._build_first_run_card())
         layout.addWidget(self._build_quick_start())
+        template_entry = GhostButton("Template Studio")
+        template_entry.clicked.connect(self.template_studio_requested.emit)
+        layout.addWidget(template_entry)
         layout.addLayout(self._build_recent_header())
         self.grid = ProjectGrid(max_items=RECENT_COUNT)
         self.grid.card_clicked.connect(self.edit_requested.emit)

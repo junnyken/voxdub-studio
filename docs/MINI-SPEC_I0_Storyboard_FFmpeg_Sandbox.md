@@ -1,7 +1,7 @@
 # I0-SB-FF — FFmpeg xác định trong sandbox bản Windows
 
 - Ngày: 02/12/2026.
-- Trạng thái: đang triển khai theo yêu cầu user; chưa nghiệm thu Windows, giữ kết quả run đỏ làm baseline.
+- Trạng thái: **ĐẠT gate Windows clean/upgrade/ca âm** tại `a0923fb`, run `46857240040`; main đã đọc artifact evidence. Chưa kiểm tương tác GUI Windows và chưa publish release.
 - Baseline: `359f9c48e379a14be86ac4b531f17280000bd883`.
 - Phạm vi: packaged storyboard clean-install/upgrade, không xử lý Vibe Host 403.
 

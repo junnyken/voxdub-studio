@@ -1,0 +1,91 @@
+{
+  "schema_version": "voxdub.template.v1",
+  "version": 1,
+  "id": "service-steps",
+  "layout_id": "service-steps-v1",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "fit": "contain",
+  "transition": "cut",
+  "timing": "equal-integer-frames",
+  "required_capabilities": [
+    "image-loop",
+    "text",
+    "layout"
+  ],
+  "slots": [
+    {
+      "id": "media1",
+      "kind": "media",
+      "required": true
+    },
+    {
+      "id": "media2",
+      "kind": "media",
+      "required": true
+    },
+    {
+      "id": "media3",
+      "kind": "media",
+      "required": true
+    },
+    {
+      "id": "step1",
+      "kind": "text",
+      "required": true,
+      "max_length": 160,
+      "max_lines": 5
+    },
+    {
+      "id": "step2",
+      "kind": "text",
+      "required": true,
+      "max_length": 160,
+      "max_lines": 5
+    },
+    {
+      "id": "step3",
+      "kind": "text",
+      "required": true,
+      "max_length": 160,
+      "max_lines": 5
+    },
+    {
+      "id": "logo",
+      "kind": "logo",
+      "required": false
+    },
+    {
+      "id": "voice",
+      "kind": "voice",
+      "required": false
+    }
+  ],
+  "scenes": [
+    {
+      "media": "media1",
+      "text": [
+        "step1"
+      ]
+    },
+    {
+      "media": "media2",
+      "text": [
+        "step2"
+      ]
+    },
+    {
+      "media": "media3",
+      "text": [
+        "step3"
+      ]
+    }
+  ],
+  "provenance": {
+    "origin": "original-internal",
+    "external_assets": false
+  }
+}

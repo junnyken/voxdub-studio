@@ -6,14 +6,11 @@ Theo [PLAN_STABILIZATION_2026-12-02.md](PLAN_STABILIZATION_2026-12-02.md).
 Phải tách kết quả local khỏi Windows artifact và cloud; không đánh dấu release-ready
 chỉ vì compile/import hoặc regression local xanh.
 
-- **Windows:** workspace Linux không có runner Windows/`.exe` ứng viên đã xác minh.
-  Bằng chứng Windows lịch sử không áp dụng tự động cho code mới tháng 11–12.
-  Cần chạy dry-run workflow trên đúng candidate SHA, không publish; thu artifact hash
-  và bằng chứng clean-install/upgrade/render bằng chính executable.
-  API GitHub công khai xác nhận workflow release gần nhất success ở SHA
-  `d08aeb0fb4f3` ngày 28/09 (run `36391675216`), không phải candidate hiện tại.
-  Dry-run tồn tại (`workflow_dispatch`) và publish chỉ khi tag `v*`;
-  không kích hoạt trên ref cũ để tránh kết luận sai bản đang sửa.
+- **Windows packaged gate: ĐẠT** tại SHA `a0923fb`, dry-run `46857240040`.
+  Main đọc artifact clean/upgrade/negative-control: frozen exe chạy thật,
+  media tools local/cùng sibling hợp lệ; ZIP SHA256 và số đo trong TEST_LOG.
+  **Còn lại:** thao tác GUI trên Windows thật (sửa/lưu/render/responsiveness),
+  không coi diagnostic headless chứng minh trải nghiệm GUI.
 - **Cloud:** ngày 02/12, app public health 200 (`3.17.22`, `d08aeb0fb4f3`);
   worker host ghi trong CI có certificate hết hạn `2026-11-15T23:59:59Z`.
   MCP Vibe Host hiện không liệt kê app/worker VoxDub; chưa xác nhận được mapping
@@ -44,8 +41,9 @@ conversions). Preview local không được coi là dữ liệu hiệu quả.
   trước dub hiện có, kiểm executable/renderer/media tools thuộc vùng cho phép.
 - Main chạy nhóm gate+storyboard+editor: **117 passed**, exit 0. Không phải bằng
   chứng Windows; không tuyên bố kiểm GUI responsiveness bằng diagnostic headless.
-- Chưa push/chạy workflow; cần candidate SHA có trên remote được cho phép và
-  Windows dry-run không publish, sau đó đọc artifact evidence thật.
+- Đã push/chạy Windows dry-run; **clean/upgrade/ca âm đạt** trên `a0923fb`,
+  run `46857240040`, main đã đọc artifact. Chưa publish release; GUI Windows
+  tương tác vẫn chưa nghiệm thu.
 
 
 Chạy trên Linux:

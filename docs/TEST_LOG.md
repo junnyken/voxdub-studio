@@ -1,5 +1,32 @@
 # TEST_LOG.md — VoxDub Studio
 
+## TS T0–T4 candidate — 03/12/2026
+
+User chấp thuận T0 và triển khai T1/T2/T3; sau native/full verification, user
+chọn cho phép commit/push main+Windows CI và auto-deploy hiện có. Không tag/publish.
+
+- T0 mockup local4screen, browser file-origin media lỗi đã sửa; source/dataURLs
+  chỉ RAM, không upload, render/export mô phỏng không MP4.
+- T1 schemas3originals/compiler/hash/atomic snapshot: full3459pass/3Windows skip.
+- T2 real fixed1080x1920/30 text/logo/image/video/voice/probe; T3 native home entry,
+  import/render QThreads, save/reopen/stale/hash/export. Legacy API giữ nguyên.
+- Native trọn luồng cả3 mẫu focused **99 passed**, real media, snapshot/export/hash,
+  voice/logo announcement; helper integrity export không chứng minh human playback.
+- Full integrated Python **3501 passed,3 Windows-only skipped,2 warnings**,
+  exit0,533.95s. Một full T2 trước abort134 khoảng40%, rerun diagnostic3499pass;
+  chưa xác định root cause intermittent Qt abort, không gọi đã fixed triệt để.
+- Final backend sau restore npm ci --ignore-scripts: **852pass/1skip**, website79pass
+  và buildpass. Môi trường thiếu mongodb-memory-server ban đầu, không sửa test.
+- npm audit: **1critical/7high/2moderate** (mongoose,fastify,axios,nodemailer và deps),
+  chưa auto audit-fix; release security blocker riêng, test xanh không thay audit.
+- Frozen-only --tu-kiem-template candidate diagnostic, resources/tools provenance,
+  3real render1s, actual tone, snapshot roundtrip+negativeversion/path/hash;
+  local diagnostic+packaging **5passed** sau fix so sánh font evidence additive.
+- Gate clean/upgrade thêm diagnostic Template Studio trước dub cũ; focused wiring
+  **107passed/1 explicit local-preparation skipped**; real preparation đã chạy riêng.
+- Windows candidate còn chờ CI; không suy từ source/Qt offscreen thành packaged UAT.
+
+
 ## I0-SB-FF — implementation FFmpeg sandbox (02/12/2026)
 
 - Baseline Windows run 46842889443: exe storyboard rc=0 nhưng provenance chặn
@@ -22,7 +49,27 @@
   755.65s, exit 1. Cả 3 lỗi ở test_cli/test_d3_deploy_integrity ghi ENOSPC.
   Retry nguyên hai module sau cleanup: **59 passed**, exit 0 (19.02s).
   Không cộng các lượt thành một full-suite xanh; Windows CI còn phải chạy.
-- Chưa có Windows artifact sau bản sửa này; không tuyên bố clean/upgrade đạt.
+- CI push `a0923fb` run **46856928307**: Python, Node, website và Windows
+  source dub đều success; deploy branch/drift checks success. Job deploy success
+  nhưng cả hai bước app/worker **skipped**, không ghi là đã redeploy. Public app
+  health đọc lại: commit `359f9c48e379`, version3.17.22, DB connected.
+- Windows artifact dry-run **46857240040: success** ở SHA `a0923fb`.
+  Clean-install 105.9s, upgrade 132.0s, negative gates 5.5s, đều `ket_qua=dat`.
+  Publish GitHub Release skipped; dry-run success.
+- Main tải artifact `15592563131` (packaged-dub-evidence-46857240040), đọc JSON
+  trong zip mà không chạy file tải về. Candidate zip 78,870,186 bytes, SHA256
+  `1ee1433b7fc2c714bc4f5a46f7d308ab7890762426b3ed4e193872970ceefe49`.
+- `sach/storyboard/result.json`: frozen=true, ok=true, cặp tools ở
+  `hop-goi/sach/cha/VoxDub Studio/bin`. `nang-cap/storyboard/result.json`:
+  frozen=true, ok=true, tools ở sibling `hop-goi/nang-cap/cha/VoxDub-previous/bin`.
+  Cả hai output 2 scene/1.2s, human review required, audio_peak=4112.
+  FFmpeg hash `2e15e00fc48f58ecf6951fb5f0353b5b11d9db3debfbdf8033d4f54a4e9d9dee`;
+  ffprobe hash `3ffd1982d81f7dd2bf1644fb9b7a69f5c956ba9a74cf9c54ba386470b18e27c6`.
+  Hai mode dùng cùng bytes đã xác minh, không Chocolatey host tool.
+- Upgrade diff: `nguyen_ven=true`, không sửa/xóa file đã theo dõi; có thêm cache
+  model Whisper trong thư mục nặng, không gọi đó là toàn thư mục bất biến.
+- **Đạt I0-SB-FF clean/upgrade packaged media gate**; chưa kiểm tương tác GUI
+  Windows, không suy ra toàn sản phẩm release-ready hoặc cloud E2E đã đạt.
 
 
 ## V0 (phát sinh ngoài kế hoạch) — Dựng lại `control_server/src/models/`

@@ -59,8 +59,9 @@ ROW_FLOW_BLUEPRINT = 19  # Phân tích cấu trúc video tham khảo (mini-spec 
 ROW_BRAND_SCRIPT = 20  # Viết kịch bản cho thương hiệu (mini-spec H3)
 ROW_STORYBOARD = 21    # Dựng video từ kịch bản (mini-spec H4e)
 ROW_STORYBOARD_EDITOR = 22  # Chỉnh storyboard JSON + render bằng CLI
+ROW_TEMPLATE_STUDIO = 23  # Original local-first templates; entry from home.
 
-PAGE_COUNT = 23
+PAGE_COUNT = 24
 
 # (số thứ tự, nhãn ở thanh bên, tiêu đề trang, mô tả trang, biểu tượng, nhóm)
 PAGES: list[tuple[int, str, str, str, object, str]] = [
@@ -133,6 +134,8 @@ PAGES: list[tuple[int, str, str, str, object, str]] = [
     (ROW_STORYBOARD_EDITOR, "Storyboard Editor", "Storyboard Editor",
      "Chỉnh scene, asset, thời lượng và render bằng cùng schema CLI",
      icons.edit, "hidden"),
+    (ROW_TEMPLATE_STUDIO, "Template Studio", "Template Studio",
+     "Tạo video local từ ba mẫu nguyên bản", icons.image, "hidden"),
     # Nhóm "second" — HỆ THỐNG
     (ROW_ACCOUNT,   "Tài khoản",         "Tài khoản",
      "Số Vox còn lại, kích hoạt mã và lịch sử sử dụng",
@@ -337,6 +340,7 @@ class MainWindow(QMainWindow):
             page.create_requested.connect(self._start_new_project)
             page.projects_requested.connect(lambda: self.switch_page(ROW_PROJECTS))
             page.edit_requested.connect(self.open_editor)
+            page.template_studio_requested.connect(lambda: self.switch_page(ROW_TEMPLATE_STUDIO))
             page.batch_requested.connect(lambda: self.switch_page(ROW_BATCH))
             page.voices_requested.connect(lambda: self._open_tool("voice"))
             page.settings_requested.connect(
@@ -422,6 +426,9 @@ class MainWindow(QMainWindow):
         elif row == ROW_STORYBOARD_EDITOR:
             from autodub_gui.storyboard_editor import StoryboardEditorPage
             page = StoryboardEditorPage(self.pages)
+        elif row == ROW_TEMPLATE_STUDIO:
+            from autodub_gui.template_studio_page import TemplateStudioPage
+            page = TemplateStudioPage(self.pages)
         elif row == ROW_ACCOUNT:
             from autodub_gui.pages.account_page import AccountPage
             page = AccountPage(self._fresh_settings, self.pages)

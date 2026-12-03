@@ -80,8 +80,17 @@ def test_valid_frozen_evidence_continues_to_existing_dub(tmp_path, monkeypatch):
 
     def fake_run(candidate, args, evidence, timeout, *rest):
         calls.append(args[0])
-        if len(calls) == 2:
+        if len(calls) == 3:
             raise RuntimeError("existing dub reached")
+        if args[0] == '--tu-kiem-template':
+            return subprocess.CompletedProcess([], 0), {
+                'ok': True, 'frozen': True, 'platform': 'win32', 'executable': str(exe),
+                'modules': {str(i): {'path': str(tmp_path / f'm{i}.py')} for i in range(3)},
+                'resources': [{'path': str(tmp_path / f'r{i}.json')} for i in range(5)],
+                'tools': {name: {'path': str(tmp_path / 'bin' / (name + '.exe'))} for name in ('ffmpeg', 'ffprobe')},
+                'templates': [{'id': name, 'negatives': {'unknown': {'rejected': True}},
+                               'output': {'sha256': 'fixture'}, 'integrity_copy': {'sha256': 'fixture'}}
+                              for name in ('announcement', 'product-focus', 'service-steps')]}
         return subprocess.CompletedProcess([], 0), {
             "ok": True, "frozen": True, "executable": str(exe),
             "renderer_file": str(tmp_path / "_internal" / "storyboard_renderer.py"),
@@ -92,4 +101,4 @@ def test_valid_frozen_evidence_continues_to_existing_dub(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="existing dub reached"):
         gate.mot_luot_dub_bang_goi(exe, tmp_path / "input.mp4", tmp_path,
                                   tmp_path / "evidence", 60, [str(tmp_path)])
-    assert calls == [smoke.FLAG, "--tu-kiem-goi"]
+    assert calls == [smoke.FLAG, "--tu-kiem-template", "--tu-kiem-goi"]

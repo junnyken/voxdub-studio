@@ -633,6 +633,34 @@ def mot_luot_dub_bang_goi(exe: Path, video: Path, hop: Path, bang_chung: Path,
         if not any(trong_vung(tool, root) for root in goc_cho_phep):
             raise Hong(f"Storyboard media tool outside allowed sandbox: {tool}")
     bao_cao.append("storyboard: frozen renderer, duration and scene colors verified")
+    template_bc = bang_chung / "template-studio"
+    template_run, template = chay_exe(
+        exe, ["--tu-kiem-template", "--bang-chung", str(template_bc)], template_bc, timeout_s)
+    _doi_ma(template_run, template, "Template Studio")
+    if (not template.get("ok") or not template.get("frozen")
+            or template.get("platform") != "win32"
+            or Path(template.get("executable", "")).resolve() != exe.resolve()):
+        raise Hong("Template Studio evidence does not prove candidate Windows exe")
+    results = template.get("templates") or []
+    if {r.get("id") for r in results} != {"announcement", "product-focus", "service-steps"} or len(results) != 3:
+        raise Hong("Template Studio missing original template results")
+    for record in list((template.get("modules") or {}).values()) + template.get("resources", []):
+        if not trong_vung(record.get("path", ""), str(exe.parent)):
+            raise Hong("Template Studio module/resource outside candidate package")
+    if len(template.get("resources", [])) != 5 or len(template.get("modules", {})) != 3:
+        raise Hong("Template Studio missing packaged resource evidence")
+    tools = template.get("tools") or {}
+    if set(tools) != {"ffmpeg", "ffprobe"}:
+        raise Hong("Template Studio missing tool pair")
+    for record in tools.values():
+        if not any(trong_vung(record.get("path", ""), root) for root in goc_cho_phep):
+            raise Hong("Template Studio tool outside allowed sandbox")
+    for result in results:
+        if not result.get("negatives") or not all(x.get("rejected") for x in result["negatives"].values()):
+            raise Hong("Template Studio negative controls incomplete")
+        if result.get("output", {}).get("sha256") != result.get("integrity_copy", {}).get("sha256"):
+            raise Hong("Template Studio export integrity mismatch")
+    bao_cao.append("Template Studio: three frozen template renders and integrity checks verified")
     thu_muc_ra = hop / "ra"
     thu_muc_ra.mkdir(parents=True, exist_ok=True)
     # Cùng lý do với cổng kiểm mã nguồn (release.yml): kiểm ĐƯỜNG CHẠY chứ

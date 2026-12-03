@@ -1,0 +1,15 @@
+{
+  "id": "voxdub-template-studio-t0",
+  "status": "T0 DELIVERED PENDING BA",
+  "approved": false,
+  "entry": "index.html",
+  "screens": ["screens/gallery.html", "screens/slots.html", "screens/brand.html", "screens/preview.html"],
+  "templates": {
+    "product-focus": {"media_slots": 3, "types": ["image/png", "image/jpeg"], "text": {"title": 80, "cta": 120}},
+    "service-steps": {"media_slots": 3, "types": ["image/png", "image/jpeg", "video/mp4"], "text": {"step1": 160, "step2": 160, "step3": 160}},
+    "announcement": {"media_slots": 1, "types": ["image/png", "image/jpeg", "video/mp4"], "text": {"title": 80, "cta": 120}}
+  },
+  "proposals": {"snapshot_version": 1, "max_seconds": 60, "max_scenes": 8, "aspect_ratio": "9:16", "fit": "contain", "voice": "optional local WAV/PCM file only"},
+  "persistence": "memory only; no media bytes or secrets stored",
+  "render": "simulation only; no MP4 export or backend implementation"
+}

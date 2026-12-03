@@ -2,7 +2,9 @@
 
 > **Kế hoạch hiện tại (02/12/2026):** [Stabilization desktop, local regression và evidence gates](PLAN_STABILIZATION_2026-12-02.md). Lịch sử bên dưới được giữ nguyên.
 >
-> **Bước tiếp theo — đang lập kế hoạch, chưa triển khai:** [I0-SB-FF: FFmpeg xác định trong sandbox Windows](MINI-SPEC_I0_Storyboard_FFmpeg_Sandbox.md). Giữ nguyên provenance gate; không dùng công cụ hệ thống runner để đóng kiểm chứng packaged clean/upgrade.
+> **I0-SB-FF — đã đạt packaged Windows clean/upgrade/ca âm:** [FFmpeg trong sandbox Windows](MINI-SPEC_I0_Storyboard_FFmpeg_Sandbox.md), SHA `a0923fb`, run `46857240040`. GUI Windows tương tác và cloud E2E còn chưa nghiệm thu.
+>
+> **Định hướng mới 03/12 — PLAN ONLY:** [Template Studio: mẫu nguyên bản theo công việc](PLAN_TEMPLATE_STUDIO.md). Chưa code; T0 mockup/layout/copy cần BA duyệt trước triển khai UI.
 
 Cấu trúc theo `MINI_SPEC_PLAYBOOK.md` (repo root). Mỗi mục dưới đây là **1 MINI-SPEC**
 độc lập, đủ chi tiết để bắt tay code ngay. Không mini-spec nào được mở rộng phạm vi

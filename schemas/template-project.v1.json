@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "voxdub.template-project.v1"
+      ]
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "enum": [
+            "product-focus",
+            "service-steps",
+            "announcement"
+          ]
+        },
+        "version": {
+          "enum": [
+            1
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "duration_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "bindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "maxProperties": 16
+    },
+    "brand": {
+      "type": "object",
+      "properties": {
+        "snapshot_version": {
+          "enum": [
+            1
+          ]
+        },
+        "font_id": {
+          "enum": [
+            "system-segoe-ui-v1"
+          ]
+        },
+        "color_id": {
+          "enum": [
+            "indigo",
+            "purple"
+          ]
+        }
+      },
+      "required": [
+        "snapshot_version",
+        "font_id",
+        "color_id"
+      ],
+      "additionalProperties": false
+    },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "snapshot_version": {
+          "enum": [
+            1
+          ]
+        },
+        "mode": {
+          "enum": [
+            "none",
+            "file"
+          ]
+        },
+        "asset": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "snapshot_version",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "kind": {
+            "enum": [
+              "image",
+              "video",
+              "logo",
+              "voice"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "declaration": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "license": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "consent": {
+                "type": "boolean"
+              },
+              "ai_origin": {
+                "type": "boolean"
+              },
+              "review_evidence": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            "required": [
+              "source",
+              "owner",
+              "license",
+              "consent",
+              "ai_origin"
+            ],
+            "additionalProperties": false
+          },
+          "declared_metadata": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "height": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "duration": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
+              },
+              "codec": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "mime": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "alpha": {
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "kind",
+          "size",
+          "declaration"
+        ],
+        "additionalProperties": false
+      },
+      "maxProperties": 8
+    }
+  },
+  "required": [
+    "schema_version",
+    "template",
+    "duration_seconds",
+    "bindings",
+    "brand",
+    "voice",
+    "assets"
+  ],
+  "additionalProperties": false
+}

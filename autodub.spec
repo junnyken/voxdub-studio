@@ -52,6 +52,9 @@ datas = [
      os.path.join("autodub", "speech", "tts", "capcut_api")),
     # Icon cửa sổ/taskbar (app.py nạp qua bundled_file).
     (os.path.join(ROOT, "logo.ico"), "."),
+    (os.path.join(ROOT, "schemas"), "schemas"),
+    (os.path.join(ROOT, "templates", "original"), os.path.join("templates", "original")),
+    (os.path.join(ROOT, "fonts", "BarlowCondensed-Regular.ttf"), "fonts"),
 ]
 binaries = []
 hiddenimports = [
@@ -79,6 +82,9 @@ hiddenimports = [
     "autodub.product_video",           # trang Ảnh sản phẩm: ghép video ngắn (C6)
     "autodub_gui.storyboard_editor",   # GUI: direct local renderer
     "storyboard_renderer",
+    "autodub.template_studio",
+    "autodub.template_media",
+    "autodub_gui.template_studio_page",
     "autodub.chi_dao_hinh_anh",        # trang Ảnh sản phẩm: dựng theo Bản
                                        # chỉ đạo hình ảnh (I5) — nhập trong
                                        # thân _kieu_chuyen_se_dung()

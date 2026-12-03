@@ -55,7 +55,7 @@ hay chưa:
 | Phần | Công nghệ | Vai trò |
 |---|---|---|
 | `autodub/` | Python ≥3.10, ~28.000 dòng | Lõi xử lý: tải, tách tiếng, chép lời, dịch, tạo giọng, ghép video |
-| `autodub_gui/` | PySide6 (Qt), ~30.000 dòng | Giao diện máy tính, **23 trang** |
+| `autodub_gui/` | PySide6 (Qt), ~30.000 dòng | Giao diện máy tính, **24 trang** |
 | `control_server/` | Node 20, Fastify 5, MongoDB, ~12.000 dòng | Máy chủ: ví Vox, cổng gọi mô hình AI, thống kê, quản trị |
 | `website/` | React 18, Vite, Tailwind, ~7.000 dòng | Trang bán hàng + trang quản trị |
 

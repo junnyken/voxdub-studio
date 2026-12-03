@@ -1,0 +1,87 @@
+{
+  "schema_version": "voxdub.template.v1",
+  "version": 1,
+  "id": "product-focus",
+  "layout_id": "product-focus-v1",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "fit": "contain",
+  "transition": "cut",
+  "timing": "equal-integer-frames",
+  "required_capabilities": [
+    "image-loop",
+    "text",
+    "layout"
+  ],
+  "slots": [
+    {
+      "id": "media1",
+      "kind": "image",
+      "required": true
+    },
+    {
+      "id": "media2",
+      "kind": "image",
+      "required": true
+    },
+    {
+      "id": "media3",
+      "kind": "image",
+      "required": true
+    },
+    {
+      "id": "title",
+      "kind": "text",
+      "required": true,
+      "max_length": 80,
+      "max_lines": 3
+    },
+    {
+      "id": "cta",
+      "kind": "text",
+      "required": true,
+      "max_length": 120,
+      "max_lines": 4
+    },
+    {
+      "id": "logo",
+      "kind": "logo",
+      "required": false
+    },
+    {
+      "id": "voice",
+      "kind": "voice",
+      "required": false
+    }
+  ],
+  "scenes": [
+    {
+      "media": "media1",
+      "text": [
+        "title",
+        "cta"
+      ]
+    },
+    {
+      "media": "media2",
+      "text": [
+        "title",
+        "cta"
+      ]
+    },
+    {
+      "media": "media3",
+      "text": [
+        "title",
+        "cta"
+      ]
+    }
+  ],
+  "provenance": {
+    "origin": "original-internal",
+    "external_assets": false
+  }
+}

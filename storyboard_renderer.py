@@ -135,3 +135,96 @@ def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str
         "duration_s": sum(float(s.get("duration_s") or 0) for s in scenes),
         "requires_human_review": True,
     }
+
+
+def render_template_plan(plan: dict[str, Any], output_path: str, *, asset_root: str,
+                         ffmpeg_path: str = 'ffmpeg', ffprobe_path: str = 'ffprobe',
+                         total_timeout_s: float = 240, stage_timeout_s: float = 90) -> dict[str, Any]:
+    """Additive v1 template handler using closed shared scene primitives.
+
+    Adapter must compile/validate project first. This boundary independently checks
+    canonical T1 plan, root/hash and actual media. No legacy dispatch changes.
+    Short voice is explicitly silence-padded to timeline; no -shortest or TTS.
+    Output is replaced only after full decode, frame/dimension/fps/duration checks.
+    """
+    import tempfile
+    from fractions import Fraction
+    from autodub import template_media as media
+
+    budget = media.Budget(total_timeout_s, stage_timeout_s)
+    ffmpeg, ffprobe = media.tool_path(ffmpeg_path), media.tool_path(ffprobe_path)
+    output = Path(output_path).absolute()
+    if output.suffix.lower() != '.mp4' or not output.parent.is_dir() or output.is_symlink():
+        media.fail('Output must be a local MP4 in an existing directory, not symlink')
+    # Never overwrite an input, including hardlink aliases.
+    media.validate_plan(plan, asset_root)
+    for asset in plan['assets'].values():
+        source = Path(asset_root) / asset['path']
+        if output.resolve() == source.resolve() or (output.exists() and os.path.samefile(output, source)):
+            media.fail('Output aliases an input asset')
+    with tempfile.TemporaryDirectory(prefix='.template-render-', dir=output.parent) as directory:
+        work = Path(directory)
+        plan, paths, evidence, font, font_info = media.preflight(
+            plan, asset_root, ffmpeg, ffprobe, budget, work)
+        clips = []
+        color = {'indigo': '0x6366f1', 'purple': '0x8b5cf6'}[plan['brand']['color_id']]
+        for scene in plan['scenes']:
+            budget.check()
+            index = scene['index']
+            overlay = work / f'overlay{index}.png'
+            media.overlay_image(scene, plan, paths, font, overlay)
+            source = paths[scene['media_asset']]
+            kind = plan['assets'][scene['media_asset']]['kind']
+            clip = work / f'clip{index}.mp4'
+            args = [ffmpeg, '-hide_banner', '-v', 'error', '-xerror', '-y', '-threads', '1']
+            if kind == 'image':
+                args += ['-loop', '1', '-framerate', '30']
+            args += ['-i', source.name, '-loop', '1', '-framerate', '30', '-i', overlay.name]
+            x, y, width, height = media.LAYOUTS[plan['layout_id']]['media']
+            # Only closed integer rectangles/palette enter filters, never user text.
+            filters = (f'[0:v]fps=30,scale={width}:{height}:force_original_aspect_ratio=decrease,'
+                       f'pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color={color},setsar=1,'
+                       f'pad=1080:1920:{x}:{y}:color={color}[base];'
+                       '[base][1:v]overlay=0:0,format=yuv420p[out]')
+            args += ['-filter_complex_threads', '1', '-filter_complex', filters,
+                     '-map', '[out]', '-an', '-frames:v', str(scene['duration_frames']),
+                     '-r', '30', '-c:v', 'libx264', '-threads', '1', '-preset', 'veryfast',
+                     '-crf', '23', clip.name]
+            budget.run(args, cwd=work)
+            clips.append(clip)
+        (work / 'concat.txt').write_text(''.join(f"file '{p.name}'\n" for p in clips), encoding='utf-8')
+        candidate = work / 'result.mp4'
+        args = [ffmpeg, '-v', 'error', '-xerror', '-y', '-f', 'concat', '-safe', '1', '-i', 'concat.txt']
+        voice = plan['voice']
+        if voice['mode'] == 'file':
+            args += ['-i', paths[voice['asset']].name, '-map', '0:v:0', '-map', '1:a:0',
+                     '-af', 'apad', '-c:a', 'aac', '-b:a', '128k', '-t', str(plan['total_frames']/30)]
+        else:
+            args += ['-map', '0:v:0', '-an']
+        args += ['-c:v', 'copy', '-movflags', '+faststart', candidate.name]
+        budget.run(args, cwd=work)
+        actual = media.probe(candidate, ffprobe, budget, count=True)
+        video = [s for s in actual['streams'] if s['codec_type'] == 'video']
+        if len(video) != 1:
+            media.fail('Output video stream count mismatch')
+        stream = video[0]
+        if (stream.get('codec_name') != 'h264' or stream.get('width') != 1080
+                or stream.get('height') != 1920 or Fraction(stream.get('avg_frame_rate', '0')) != 30
+                or int(stream.get('nb_read_frames', -1)) != plan['total_frames']
+                or abs(media.duration(stream) - plan['total_frames']/30) > 1/30):
+            media.fail('Output frame/canvas/fps/duration verification failed')
+        audio = [s for s in actual['streams'] if s['codec_type'] == 'audio']
+        if voice['mode'] == 'file':
+            if len(audio) != 1 or abs(media.duration(audio[0]) - plan['total_frames']/30) > .05:
+                media.fail('Output voice duration verification failed')
+        elif audio:
+            media.fail('Unexpected output audio')
+        budget.run([ffmpeg, '-v', 'error', '-xerror', '-threads', '1', '-i', str(candidate), '-f', 'null', '-'])
+        budget.check()
+        os.replace(candidate, output)
+    return {'schema': 'voxdub.template-render-result.v1', 'status': 'ready_for_review',
+            'output': str(output), 'plan_sha256': media.ts._hash(plan),
+            'duration_s': plan['total_frames']/30, 'total_frames': plan['total_frames'],
+            'font': font_info, 'assets': evidence, 'output_probe': actual,
+            'voice_policy': 'reject-longer-pad-shorter-with-silence-v1',
+            'requires_human_review': True}
