@@ -427,10 +427,11 @@ def chay_exe(exe: Path, tham_so: list[str], bang_chung: Path,
 
 def _doi_ma(kq, ket: dict, viec: str) -> dict:
     if kq.returncode != 0:
-        loi = ket.get("loi") or ("(exe không ghi được result.json — chết "
+        loi = ket.get("loi") or ket.get("exception") or ("(exe không ghi được result.json — chết "
                                  "trước khi khởi động xong)")
+        stage = ket.get('giai_doan_hong') or ket.get('stage')
         raise Hong(f"{viec}: VoxDub.exe trả mã {kq.returncode}, giai đoạn "
-                   f"hỏng = {ket.get('giai_doan_hong')!r}. Lỗi: {loi}")
+                   f"hỏng = {stage!r}. Lỗi: {loi}")
     return ket
 
 

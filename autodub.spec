@@ -84,6 +84,7 @@ hiddenimports = [
     "storyboard_renderer",
     "autodub.template_studio",
     "autodub.template_media",
+    "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont",
     "autodub_gui.template_studio_page",
     "autodub.chi_dao_hinh_anh",        # trang Ảnh sản phẩm: dựng theo Bản
                                        # chỉ đạo hình ảnh (I5) — nhập trong
@@ -127,8 +128,8 @@ except Exception as e:  # noqa: BLE001 — không được làm vỡ quá trình
 # đẻ ra một thông báo lỗi đánh lạc hướng. Bỏ hẳn khỏi `collect_all` thì lỗi
 # trở nên thành thật: `No module named 'faster_whisper'`.
 #
-# playwright/PIL KHÔNG đóng gói: Douyin cài qua 'Cai dat tinh nang
-# Douyin.bat' (libs/ sideload).
+# playwright không đóng gói: Douyin cài qua 'Cai dat tinh nang Douyin.bat'.
+# Pillow is a direct Template Studio render dependency (font metrics/overlays).
 for pkg in ("yt_dlp",):
     try:
         d, b, h = collect_all(pkg)
@@ -167,9 +168,8 @@ a = Analysis(
         "onnxruntime",
         # Không dùng trong GUI.
         "tkinter", "matplotlib", "IPython", "jupyter", "pytest",
-        # Chuyển sang user-install (libs/ sideload qua Cai dat tinh nang
-        # Douyin.bat) hoặc bỏ hẳn (PIL: thumbnail ghi bytes thẳng).
-        "playwright", "greenlet", "pyee", "PIL",
+        # Douyin remains user-installed; Pillow is bundled for Template Studio.
+        "playwright", "greenlet", "pyee",
         # Qt module app không đụng tới (chỉ dùng Widgets/Core/Gui/Multimedia;
         # QtNetwork GIỮ LẠI — Qt6Multimedia link tới nó).
         "PySide6.QtQml", "PySide6.QtQuick", "PySide6.QtQuickWidgets",

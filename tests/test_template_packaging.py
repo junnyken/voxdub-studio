@@ -20,6 +20,35 @@ def test_template_packaging_resources_exist():
             'autodub_gui.template_studio_page', 'storyboard_renderer'} <= set(imports)
 
 
+def test_pillow_is_direct_and_not_excluded():
+    tree = ast.parse((ROOT / 'autodub.spec').read_text())
+    analysis = next(n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Name) and n.func.id == 'Analysis')
+    excluded = ast.literal_eval(next(k.value for k in analysis.keywords if k.arg == 'excludes'))
+    assert 'PIL' not in excluded
+    imports = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == 'hiddenimports' for t in n.targets))
+    assert {'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageFont'} <= set(imports)
+    assert 'Pillow>=10.4,<13' in (ROOT / 'requirements.txt').read_text()
+    assert 'Pillow>=10.4,<13' in (ROOT / 'pyproject.toml').read_text()
+
+
+def test_candidate_failure_reports_actual_exception():
+    import importlib.util
+    import subprocess
+    import pytest
+    spec = importlib.util.spec_from_file_location('template_gate_error_test', ROOT / 'scripts/kiem_goi_phat_hanh.py')
+    import sys
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    with pytest.raises(gate.Hong, match="No module named 'PIL'") as error:
+        gate._doi_ma(subprocess.CompletedProcess([], 4),
+                     {'stage': 'resources', 'exception': "No module named 'PIL'"}, 'Template Studio')
+    assert 'resources' in str(error.value)
+    assert 'không ghi được result.json' not in str(error.value)
+
+
 def test_native_page_is_reachable_without_sidebar_growth():
     from autodub_gui.app import PAGES, ROW_TEMPLATE_STUDIO
     entry, = [p for p in PAGES if p[0] == ROW_TEMPLATE_STUDIO]
