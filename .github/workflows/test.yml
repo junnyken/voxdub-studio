@@ -159,6 +159,19 @@ jobs:
           }
           ffmpeg -version | Select-Object -First 1
 
+      - name: VG7 guided native Windows gate (offline fixtures)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python scripts/verify_guided_windows.py
+
+      - name: Upload VG7 Windows evidence (including failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guided-windows-${{ github.sha }}
+          path: tests/artifacts/guided-windows/
+          if-no-files-found: warn
+
       - name: Một lượt dub thật, dừng ở bước dịch
         env:
           WHISPER_MODEL: tiny
