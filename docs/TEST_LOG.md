@@ -1,5 +1,29 @@
 # TEST_LOG.md — VoxDub Studio
 
+## Upgrade follow-up — 04/12/2026
+
+- Windows candidate run47085190930 failed: artifact ghi exception `No module named
+  PIL`, frozen=true. `autodub.spec` cũ exclude PIL. Fix commit3851df3 thêm Pillow
+  dependency/hiddenimports, bỏ excludes và sửa gate đọc stage/exception, regression
+  91pass/1optionalskip. Kiểm lại Template Studio/real diagnostic49pass.
+- Backend dependency tree: audit trước1critical7high2moderate; sau update compatible
+  Fastify5.12.8/Axios1.22.0/Mongoose8.24.12/Nodemailer10.6.3/static10.1.12,
+  audit full/runtime0. Nodemailer major10 yêu cầu Node>=20, runtime phù hợp;
+  SMTP external chưa kiểm. Full backend852pass/1skip, exit0 (58.85s).
+- Native backend worker exit_failed; main giữ/rà package diffs và đo audit/test độc
+  lập, không dùng báo cáo worker lỗi làm evidence hoàn tất.
+- Website cập nhật dependency phù hợp rồi Vite7.3.8/plugin-react5.2.0, giữ React18
+  và Tailwind3. Full/runtime audit0; npm ls all pass. Main verify website79pass,
+  buildpass (6.82s) và cả hai npm audit0. JSX automatic setting cho Vitest rõ ràng.
+- Docker website-build/runtime và CI backend đồng bộ Node22, engines>=22.12.
+  Lượt image đầu build thành công nhưng runtimeNode20 có EBADENGINE của
+  content-disposition>=22; không chấp nhận warning này, đã đổi. Rebuild thành công
+  image `e3ca9ca56d37`, **EBADENGINE=0**, npm audit trong image0. Không bật stack/deploy.
+- Cache GitHub riêng hiện trống:3851df3 chưa push; dependency changes local chưa
+  phát hành, không báo Windows/cloud được cập nhật. Vibe Host403/TLS hết hạn
+  vẫn blocker dịch vụ riêng; public API mới nhất đo359f9c48e379/DBconnected.
+
+
 ## TS T0–T4 candidate — 03/12/2026
 
 User chấp thuận T0 và triển khai T1/T2/T3; sau native/full verification, user

@@ -3,14 +3,14 @@
 # control_server, đúng như control_server đang tự serve website/dist cùng
 # process (src/app.js) — không đổi kiến trúc, chỉ đóng gói.
 
-FROM node:20-alpine AS website-build
+FROM node:22-alpine AS website-build
 WORKDIR /website
 COPY website/package.json website/package-lock.json* ./
 RUN npm ci
 COPY website/ ./
 RUN npm run build
 
-FROM node:20-alpine AS runtime
+FROM node:22-alpine AS runtime
 WORKDIR /app/control_server
 ENV NODE_ENV=production
 COPY control_server/package.json control_server/package-lock.json* ./
