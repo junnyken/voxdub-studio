@@ -33,6 +33,10 @@ datas = [
     # được ghi, nên app mãi mãi báo "chưa cài bộ nghe" dù người dùng đã cài.
     (os.path.join(ROOT, "autodub", "speech", "asr_whisper_worker.py"),
      os.path.join("autodub", "speech")),
+    (os.path.join(ROOT, "autodub", "speech", "guided_whisper_worker.py"),
+     os.path.join("autodub", "speech")),
+    (os.path.join(ROOT, "autodub", "media", "guided_ocr_worker.py"),
+     os.path.join("autodub", "media")),
     # Cùng lỗi, tìm ra nhờ chính test quét `bundled_file()` viết cho ca trên:
     # nhận diện người nói (`diarization.py`) cũng gọi worker qua subprocess mà
     # tệp worker chưa từng được đóng gói.
@@ -86,6 +90,20 @@ hiddenimports = [
     "autodub.template_media",
     "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont",
     "autodub_gui.template_studio_page",
+    "autodub_gui.script_review_panel",
+    "autodub.script_review",
+    "autodub.script_evidence",
+    "autodub.script_template_adapter",
+    "autodub_gui.guided_script_wizard",
+    "autodub.guided_script_jobs",
+    "autodub.guided_script_session",
+    "autodub.guided_script_asr",
+    "autodub.guided_script_ocr",
+    "autodub.guided_script_cache",
+    "autodub.guided_script_resume",
+    "autodub.guided_ocr_resume",
+    "autodub.guided_script_draft",
+    "autodub.guided_worker_transport",
     "autodub.chi_dao_hinh_anh",        # trang Ảnh sản phẩm: dựng theo Bản
                                        # chỉ đạo hình ảnh (I5) — nhập trong
                                        # thân _kieu_chuyen_se_dung()

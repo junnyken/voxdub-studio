@@ -4,7 +4,11 @@
 >
 > **I0-SB-FF — đã đạt packaged Windows clean/upgrade/ca âm:** [FFmpeg trong sandbox Windows](MINI-SPEC_I0_Storyboard_FFmpeg_Sandbox.md), SHA `a0923fb`, run `46857240040`. GUI Windows tương tác và cloud E2E còn chưa nghiệm thu.
 >
-> **Định hướng mới 03/12 — PLAN ONLY:** [Template Studio: mẫu nguyên bản theo công việc](PLAN_TEMPLATE_STUDIO.md). Chưa code; T0 mockup/layout/copy cần BA duyệt trước triển khai UI.
+> **Template Studio:** [plan](PLAN_TEMPLATE_STUDIO.md), T0–T3 đã code; packaged Windows clean/upgrade/negative3mẫu đạt ở `1d88d92`, run `47260250893` (main đọc artifact). Native Windows humanUAT còn riêng.
+>
+> **Đang thực hiện04/12:** [Video→kịch bản có căn cứ→Template Studio](PLAN_VIDEO_GROUNDED_SCRIPT.md), theo thứ tự generic safety/evidence/review/adapter/pilot/UAT; không coi lexical check là xác minh sự thật.
+>
+> **Kế hoạch hoàn thiện tiếp — chưa implementation:** [VG7: wizard video→evidence→script](PLAN_VG7_GUIDED_VIDEO_TO_SCRIPT.md), main đã rà; VG7.0 chốt mockup/policy trước UI, engine thật và Windows/UAT là gate riêng.
 
 Cấu trúc theo `MINI_SPEC_PLAYBOOK.md` (repo root). Mỗi mục dưới đây là **1 MINI-SPEC**
 độc lập, đủ chi tiết để bắt tay code ngay. Không mini-spec nào được mở rộng phạm vi

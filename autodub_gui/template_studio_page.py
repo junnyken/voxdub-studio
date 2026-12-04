@@ -166,6 +166,8 @@ class TemplateStudioPage(QWidget):
         self._texts = {}
         self._files = {}
         self._success = None
+        self._script_review_panel = None
+        self._guided_wizard = None
         self._build()
         QApplication.instance().aboutToQuit.connect(self.shutdown)
 
@@ -192,6 +194,8 @@ class TemplateStudioPage(QWidget):
         self.new_button = self._button(C.NEW, self.new_project, actions)
         self.open_button = self._button(C.OPEN, self.open_project, actions)
         self.save_button = self._button(C.SAVE, self.save_project, actions)
+        self.script_review_button = self._button(C.SCRIPT_REVIEW, self.open_script_review, actions)
+        self.guided_script_button = self._button(C.GUIDED_SCRIPT, self.open_guided_script, actions)
         self.stack = QStackedWidget()
         body.addWidget(self.stack, 1)
         self.gallery = QWidget()
@@ -627,8 +631,86 @@ class TemplateStudioPage(QWidget):
             worker.deleteLater()
         self._update_review()
 
+    def open_guided_script(self):
+        if self._worker or self._root is None:
+            self.status.setText(C.NO_PROJECT)
+            return
+        from .guided_script_wizard import GuidedScriptWizard
+        if self._guided_wizard is None:
+            # Explicit installed paths only; auto model selection never triggers download.
+            from autodub.config import Settings
+            from autodub.guided_script_asr import GuidedWhisperASR
+            from autodub.guided_script_ocr import GuidedOCRAdapter
+            settings = Settings.load()
+            asr = None
+            name = settings.whisper_model.strip()
+            if name and name != 'auto':
+                snapshots = Path(settings.whisper_model_dir_path()) / ('models--Systran--faster-whisper-' + name) / 'snapshots'
+                refs = snapshots.parent / 'refs' / 'main'
+                if refs.is_file():
+                    revision = refs.read_text(encoding='utf-8').strip()
+                    if len(revision) == 40 and all(c in '0123456789abcdef' for c in revision):
+                        model = snapshots / revision
+                        if model.is_dir():
+                            asr = GuidedWhisperASR(settings.whisper_venv_python_path(), model)
+            ocr = GuidedOCRAdapter(settings.ocr_venv_python_path()) if settings.ocr_configured() else None
+            self._guided_wizard = GuidedScriptWizard(
+                self, project_root=self._root, asr_adapter=asr, ocr_adapter=ocr,
+                settings_provider=lambda: Settings.load(), base_project_provider=self._script_review_base)
+            from PySide6.QtCore import Qt
+            self._guided_wizard.setWindowFlag(Qt.WindowType.Window, True)
+            self._guided_wizard.handoff_ready.connect(self._apply_script_handoff)
+        elif self._guided_wizard.project_root != self._root:
+            self.status.setText(C.SCRIPT_BASE_CHANGED)
+            return
+        self._guided_wizard.show()
+        self._guided_wizard.raise_()
+
+    def open_script_review(self):
+        if self._worker:
+            return
+        from .script_review_panel import ScriptReviewPanel
+        if self._script_review_panel is None:
+            self._script_review_panel = ScriptReviewPanel(
+                self, base_project_provider=self._script_review_base)
+            from PySide6.QtCore import Qt
+            self._script_review_panel.setWindowFlag(Qt.WindowType.Window, True)
+            self._script_review_panel.resize(1000, 800)
+            self._script_review_panel.handoff_ready.connect(self._apply_script_handoff)
+        self._script_review_panel.show()
+        self._script_review_panel.raise_()
+
+    def _script_review_base(self):
+        if self._worker:
+            raise ValueError(C.BUSY)
+        project = self._project()
+        self._script_base_hash = ts._hash(project)
+        return project, self._root / 'assets'
+
+    def _apply_script_handoff(self, result):
+        project = result['project']
+        manifest = result['mapping_manifest']
+        # The panel's worker may finish after the parent project was edited.
+        if (self._worker or ts._hash(self._project()) != getattr(self, '_script_base_hash', None)
+                or ts._hash(project) != manifest['project_hash']):
+            self.status.setText(C.SCRIPT_BASE_CHANGED)
+            return
+        template = ts.load_template(self._template)
+        if project['template']['id'] != self._template:
+            self.status.setText(C.SCRIPT_BASE_CHANGED)
+            return
+        for slot in template['slots']:
+            if slot['kind'] == 'text':
+                self._texts[slot['id']].setPlainText(project['bindings'][slot['id']])
+        self._changed()
+        self._script_mapping_manifest = copy.deepcopy(manifest)
+        self.stack.setCurrentIndex(1)
+        self.status.setText(C.SCRIPT_APPLIED)
+
     def is_running(self):
-        return self._worker is not None
+        return (self._worker is not None or bool(self._script_review_panel
+                and self._script_review_panel.is_running()) or bool(self._guided_wizard
+                and self._guided_wizard.is_running()))
 
     def defer_close(self):
         if self.is_running():
@@ -639,6 +721,10 @@ class TemplateStudioPage(QWidget):
     @Slot()
     def shutdown(self):
         self._closing = True
+        if self._script_review_panel:
+            self._script_review_panel.shutdown()
+        if self._guided_wizard:
+            self._guided_wizard.shutdown()
         if self.player:
             self.player.stop()
         if self._worker:

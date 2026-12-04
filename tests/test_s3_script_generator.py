@@ -11,12 +11,20 @@ def _brief():
     }
 
 
-def test_generator_creates_three_reviewable_variants_without_source_copy():
+def test_generator_creates_three_reviewable_variants_with_honest_unverified_states():
     result = generate_scripts(_brief(), {"formula": "hook-explanation-cta"})
     assert len(result["variants"]) == 3
     assert all(v["status"] == "ready_for_review" for v in result["variants"])
-    assert all(v["validation"]["copy_source_wording"] is False for v in result["variants"])
-    assert all(v["validation"]["invented_proof"] is False for v in result["variants"])
+    assert all(v["validation"]["copy_source_wording"] is None for v in result["variants"])
+    assert all(v["validation"]["source_wording_check"]["status"] == "NOT_CHECKED" for v in result["variants"])
+    assert all(v["validation"]["invented_proof"] is None for v in result["variants"])
+    for variant in result["variants"]:
+        assert variant["validation"]["proof_check"] == {
+            "status": "USER_DECLARED_NOT_VERIFIED",
+            "supplied_points": _brief()["proof_points"],
+            "emitted_points": _brief()["proof_points"],
+        }
+        assert variant["requires_human_review"] is True
 
 
 def test_generator_blocks_risky_claims_from_brief():

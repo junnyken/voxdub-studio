@@ -1,4 +1,18 @@
-# Template Studio — mockup T0
+# Template Studio và Guided Script — mockups
+
+## VG7 sáu bước — 04/12/2026
+
+- [Mở guided-script/index.html](mockups/guided-script/index.html), local file only;
+  không web service, không preview route/always-on stack.
+- Sáu màn source/extraction/correction/brief/script/template, mỗi màn file riêng.
+- Main browser Chromium kiểm: chọn video dự án, chặn đọc trước quyền, đọc local,
+  mô phỏng extraction, sửa/xác nhận đúng record revision và hủy sau sửa,
+  chuyển6màn; zero pageerrors. Screenshot `/tmp/voidmix-vg7-mockup.png`.
+- ASR/OCR/draft/render/export trong mockup là mô phỏng ghi rõ; không tạo MP4,
+  không gửi media/model/brief ra ngoài.25MiB chỉ mockupRAM limit.
+- Chưa BA duyệt6màn, chưa accessibility/DPI/nativeUAT; không tuyên bố VG7UIproduction.
+
+## Template Studio T0 (lịch sử, native đã triển khai riêng)
 
 - Trạng thái: **đã dựng và kiểm một luồng browser; chờ BA duyệt**, không phải UI native đã hoàn tất.
 - Mở [index.html](mockups/template-studio/index.html) bằng trình duyệt. Trong VS Code chọn Reveal/Open in Browser hoặc tải cả thư mục mockup rồi mở index; không mở riêng từng screen để đánh giá giữ draft.

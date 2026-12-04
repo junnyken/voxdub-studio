@@ -12,7 +12,7 @@ def validate_product_brief(brief: dict[str, Any]) -> list[str]:
     errors = []
     for field in REQUIRED:
         value = brief.get(field)
-        if value is None or value == "" or value == []:
+        if value is None or value == "" or (value == [] and field not in ("proof_points", "forbidden_claims")):
             errors.append(f"Thiếu trường bắt buộc: {field}")
     if not isinstance(brief.get("key_benefits"), list):
         errors.append("key_benefits phải là mảng")
@@ -36,7 +36,7 @@ def normalize_product_brief(brief: dict[str, Any]) -> dict[str, Any]:
         "target_audience": str(brief["target_audience"]).strip(),
         "main_problem": str(brief["main_problem"]).strip(),
         "key_benefits": [str(x).strip() for x in brief["key_benefits"] if str(x).strip()],
-        "proof_points": [str(x).strip() for x in brief["proof_points"] if str(x).strip()],
+        "proof_points": [str(x) for x in brief["proof_points"] if str(x).strip()],
         "offer": brief.get("offer") or {},
         "brand_voice": brief.get("brand_voice") or [],
         "campaign_goal": str(brief["campaign_goal"]).strip(),

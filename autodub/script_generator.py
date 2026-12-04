@@ -1,7 +1,7 @@
 """Safe product-script generation from a validated brief and source formula.
 
-The generator is deterministic and template-based for now. It never invents
-proof, pricing, performance numbers, testimonials, or medical/financial claims.
+Deterministic templates use user-declared brief content, which is not verified.
+Keyword screening is limited; source wording and effectiveness are not checked.
 """
 from __future__ import annotations
 
@@ -24,13 +24,13 @@ class ScriptLine:
 
 
 _FORBIDDEN_MARKERS = re.compile(
-    r"\b(chữa khỏi|trị khỏi|tốt nhất|100%|cam kết|giảm cân thần tốc|đảm bảo|"
-    r"best|guaranteed|cure|miracle)\b", re.I)
+    r"(?<!\w)(chữa khỏi|trị khỏi|tốt nhất|100%|cam kết|giảm cân thần tốc|đảm bảo|"
+    r"best|guaranteed|cure|miracle)(?!\w)", re.I)
 
 
 def _proof_text(brief: dict[str, Any]) -> str:
     points = brief["proof_points"]
-    return "Bằng chứng được cung cấp: " + "; ".join(points) + "."
+    return "Bằng chứng do người dùng cung cấp: " + "; ".join(points)
 
 
 def _benefit_text(brief: dict[str, Any]) -> str:
@@ -47,22 +47,26 @@ def _make_variant(brief: dict[str, Any], formula: str, variant: str) -> list[Scr
     if variant == "safe":
         hook = f"Nếu bạn là {audience}, đây là điều đáng xem về {product}."
     elif variant == "strong_hook":
-        hook = f"Bạn đang gặp {problem}? Hãy xem {product} giải quyết vấn đề này như thế nào."
+        hook = f"Bạn đang gặp {problem}? Tìm hiểu về {product}."
     else:
-        hook = f"Một cách tiếp cận đơn giản hơn cho {problem}: {product}."
-    return [
+        hook = f"Cùng tìm hiểu {product} dành cho {audience}."
+    lines = [
         ScriptLine("hook", hook, 3.0),
-        ScriptLine("problem", f"Nhiều người gặp tình huống: {problem}.", 4.0),
+        ScriptLine("problem", problem, 4.0),
         ScriptLine("solution", f"{product} tập trung vào các lợi ích: {benefits}.", 5.0),
-        ScriptLine("proof", proof, 5.0),
+        *([ScriptLine("proof", proof, 5.0)] if brief["proof_points"] else []),
         ScriptLine("cta", cta, 3.0),
     ]
+    if formula == "hook-explanation-cta":
+        lines = [line for line in lines if line.role != "problem"]
+        lines = [ScriptLine("explanation", line.text, line.duration_s)
+                 if line.role == "solution" else line for line in lines]
+    return lines
 
 
 def _validate_lines(lines: list[ScriptLine], brief: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     forbidden = [str(x).lower() for x in brief["forbidden_claims"]]
-    source_text = ""  # source wording is never passed into this generator
     for line in lines:
         if not line.text.strip():
             errors.append(f"Dòng {line.role} rỗng")
@@ -70,25 +74,38 @@ def _validate_lines(lines: list[ScriptLine], brief: dict[str, Any]) -> list[str]
             errors.append(f"Dòng {line.role} chứa claim rủi ro")
         if any(marker and marker in line.text.lower() for marker in forbidden):
             errors.append(f"Dòng {line.role} chạm forbidden_claims")
-        if source_text and line.text.lower() in source_text:
-            errors.append(f"Dòng {line.role} trùng source wording")
     return errors
 
 
 def generate_scripts(brief_input: dict[str, Any], formula: dict[str, Any]) -> dict[str, Any]:
     brief = normalize_product_brief(brief_input)
     formula_name = str(formula.get("formula") or "unknown")
+    supported = {"hook-explanation-cta", "hook-problem-solution-proof-cta"}
+    applied = formula_name if formula_name in supported else "hook-problem-solution-proof-cta"
     variants = []
     for name in ("safe", "balanced", "strong_hook"):
-        lines = _make_variant(brief, formula_name, name)
+        lines = _make_variant(brief, applied, name)
         errors = _validate_lines(lines, brief)
         variants.append({
             "variant": name,
             "formula_source": formula_name,
+            "formula_application": {
+                "status": "applied" if formula_name in supported else "template_fallback",
+                "applied_formula": applied,
+                "roles": [line.role for line in lines],
+                "proof_role_omitted": not bool(brief["proof_points"]),
+            },
+            "requires_human_review": True,
             "status": "blocked" if errors else "ready_for_review",
             "lines": [line.to_dict() for line in lines],
-            "validation": {"errors": errors, "copy_source_wording": False,
-                           "invented_proof": False},
+            "validation": {"errors": errors, "copy_source_wording": None,
+                           "invented_proof": None,
+                           "source_wording_check": {"status": "NOT_CHECKED", "reason": "SourceText not supplied"},
+                           "proof_check": {"status": "USER_DECLARED_NOT_VERIFIED",
+                                           "supplied_points": list(brief["proof_points"]),
+                                           "emitted_points": list(brief["proof_points"])},
+                           "claim_check": "KEYWORD_SCREEN_ONLY",
+                           "effectiveness_check": "NOT_CHECKED"},
         })
     return {
         "schema": "voxdub.product-scripts.v1",

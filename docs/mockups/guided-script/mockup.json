@@ -1,0 +1,16 @@
+{
+  "id": "voxdub-vg7-guided-script",
+  "stage": "VG7.0 MOCKUP ONLY",
+  "status": "PENDING BA",
+  "approved": false,
+  "entry": "index.html",
+  "screens": ["screens/source.html", "screens/extraction.html", "screens/correction.html", "screens/brief.html", "screens/script.html", "screens/template.html"],
+  "primaryFlows": [["source", "extraction", "correction", "brief", "script", "template"], ["template", "script", "correction", "script", "template"]],
+  "states": ["normal", "missing", "loading", "partial", "engine_missing", "cancelled", "timedout", "error", "unsupported", "permission", "stale"],
+  "templates": {"product": [80, 120], "steps": [160, 160, 160], "announcement": [80, 120]},
+  "limits": {"source_bytes": 26214400, "proof_metadata_count": 20, "scope": "mockup only; not production validator limits"},
+  "storage": "session RAM only; local FileReader data URL after rights declaration",
+  "network": false,
+  "real_asr_ocr_llm_render_export": false,
+  "static_validation": "node syntax and Python stdlib local HTML/link/manifest checks; browser pending main"
+}

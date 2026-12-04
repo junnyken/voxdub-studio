@@ -1,5 +1,38 @@
 # TEST_LOG.md — VoxDub Studio
 
+## VG source→grounded script→template — 04/12/2026
+
+- Generic local scripts/storyboard removed brand hardcoding/proof fallback and
+  preserve selected lines; keyword-only/check-not-run states explicit. Blocked
+  input/duration overflow stays blocked, no silent truncation.
+- Immutable source/evidence timestamps/hash/quality, review tied exact script/
+  brief/evidence hashes; lexical8word copy gate not semantic/legal truth.
+  Caller must inventory claims, reviewed evidence not automatic factual proof.
+- Explicit reviewed-script→template mapping consumes all lines once; overflow,
+  missing timing/staleapproval/tamperedasset blocked. No UI automatic handoff yet.
+- Main focused after correcting fixture import: **101passed**, exit0,5.82s.
+  Pilot self-generated technical9/9 expected outcomes, actual1080×1920/30frames/1s.
+  Generator output mapping TEXT_OVERFLOW; do not claim automatic script→render
+  universally works. Manual rewrite and re-review needed, no lost lines.
+- Real offline speech pilot Whisper tiny on project-owned espeak video,8segments,
+  reference90word/hypothesis92/edit19→**WER21.11%**,5.32s; source hash verified.
+  Output unreviewed, not machine-certified accurate; no market accuracy claim.
+- Full Python VG **3599passed,4skipped,2warnings**, exit0,543.49s. Skip3Windows
+  +1explicit packaged-template preparation đã kiểm ở mốc trước; không dùng kết quả
+  này thay human UAT/UI integration/SaaS pilot còn chưa hoàn tất.
+- Native VG6 panel+Studio wiring added: boundedJSON/evidence table/edit+explicit
+  reviewer/note, report/approval invalidation, exact mapping handoff and parent
+  project hash stale check. Main focused79pass; startup offscreen from Studio pass.
+- Full VG6 **3625passed,4skipped,2warnings**, exit0 (482.69s). Skip3Windows+
+  1explicit preparation. Chưa Windows VG6/actual human UAT; panel technicalJSON,
+  không gọi UI thân thiện nontechnical hoặc pipeline ASR extraction tự động hoàn chỉnh.
+- Các thay đổi VG mới chưa commit/push/deploy; giữ approval/testing evidence local.
+- Windows Template Studio1d88d92 run47260250893 success, main read artifact clean/
+  upgrade3templates frozen complete+audio+Segoe and negativeversion/hash/path.
+  Push CI tests allgreen but deploy/prod-integrity failed; don't claim production
+  updated. New VG source not yet Windows tested or deployed.
+
+
 ## Upgrade follow-up — 04/12/2026
 
 - Windows candidate run47085190930 failed: artifact ghi exception `No module named

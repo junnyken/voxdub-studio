@@ -97,6 +97,36 @@ def test_navigation_drafts_brand_and_warning(page, monkeypatch):
     assert page._texts['step1'].toPlainText() == 'Một'
 
 
+def test_reviewed_script_handoff_updates_slots_and_invalidates_preview(page, app):
+    from autodub.script_template_adapter import adapt_reviewed_script
+    from tests.test_script_review import approved
+    script, brief, evidence, approval = approved()
+    page.duration.setValue(4)
+    base, root = page._script_review_base()
+    result = adapt_reviewed_script(script, brief, evidence, approval, base,
+                                    {'title': [0], 'cta': [1]}, asset_root=root)
+    page._preview = {'old': True}
+    page._apply_script_handoff(result)
+    assert page._texts['title'].toPlainText() == script['lines'][0]['text']
+    assert page._texts['cta'].toPlainText() == script['lines'][1]['text']
+    assert page._preview is None and not page.export_button.isEnabled()
+    assert page._script_mapping_manifest == result['mapping_manifest']
+
+
+def test_reviewed_script_handoff_rejects_changed_parent(page):
+    from autodub.script_template_adapter import adapt_reviewed_script
+    from tests.test_script_review import approved
+    script, brief, evidence, approval = approved()
+    page.duration.setValue(4)
+    base, root = page._script_review_base()
+    result = adapt_reviewed_script(script, brief, evidence, approval, base,
+                                    {'title': [0], 'cta': [1]}, asset_root=root)
+    page._texts['title'].setPlainText('Parent changed')
+    page._apply_script_handoff(result)
+    assert page._texts['title'].toPlainText() == 'Parent changed'
+    assert page.status.text() == ui.C.SCRIPT_BASE_CHANGED
+
+
 def test_rights_missing_and_overflow_fail_without_dispatch(page):
     page.rights.setChecked(False)
     page.render()
