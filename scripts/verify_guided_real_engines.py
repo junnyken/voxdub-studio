@@ -93,15 +93,15 @@ def materialize_model(snapshot, cache_root, destination):
             directories(candidate.parent)
             path = Path(os.path.abspath(candidate))
         raise ValueError('model_link_depth')
-    def identity(info):
-        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
     destination.mkdir()
     for name in names:
         source = snapshot / name
         target, original, hops = trace(source)
+        # Use the same native metadata API for descriptor and path identities.
+        original_identity = jobs._source_signature(path=target)
         digest = hashlib.sha256()
         with target.open('rb') as incoming, (destination / name).open('xb') as outgoing:
-            if identity(os.fstat(incoming.fileno())) != identity(original):
+            if jobs._source_signature(fd=incoming.fileno()) != original_identity:
                 raise ValueError('model_changed')
             while block := incoming.read(1024 * 1024):
                 total += len(block)
@@ -109,7 +109,7 @@ def materialize_model(snapshot, cache_root, destination):
                     raise ValueError('model_verification_budget')
                 digest.update(block)
                 outgoing.write(block)
-            after = os.fstat(incoming.fileno())
+            after_identity = jobs._source_signature(fd=incoming.fileno())
         copied = sha(destination / name)
         second, checked = hashlib.sha256(), 0
         with target.open('rb') as verify:
@@ -120,7 +120,7 @@ def materialize_model(snapshot, cache_root, destination):
                 second.update(block)
         source_after = second.hexdigest()
         final, current, current_hops = trace(source)
-        if (identity(original) != identity(after) or identity(original) != identity(current)
+        if (original_identity != after_identity or original_identity != jobs._source_signature(path=target)
                 or final != target or current_hops != hops or copied != digest.hexdigest()
                 or source_after != digest.hexdigest()):
             raise ValueError('model_changed')

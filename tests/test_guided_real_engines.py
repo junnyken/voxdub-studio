@@ -152,6 +152,18 @@ def test_materialize_detects_source_tamper(cache_snapshot, monkeypatch):
         gate.materialize_model(snapshot, cache, dest)
 
 
+def test_materialize_uses_consistent_native_identity(cache_snapshot, monkeypatch):
+    cache, repo, snapshot, dest = cache_snapshot
+    calls = []
+    def native_identity(*, fd=None, path=None):
+        calls.append('fd' if fd is not None else 'path')
+        return ('native-volume-file-id-size-time',)
+    monkeypatch.setattr(gate.jobs, '_source_signature', native_identity)
+    gate.materialize_model(snapshot, cache, dest)
+    assert calls.count('fd') == 8 and calls.count('path') == 8
+    assert (dest.parent / 'model-materialization.json').is_file()
+
+
 def test_pilot_persists_materialization_before_preflight_failure(cache_snapshot, tmp_path, monkeypatch):
     cache, repo, snapshot, dest = cache_snapshot
     root = tmp_path / 'project'
