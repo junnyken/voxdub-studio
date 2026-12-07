@@ -31,9 +31,12 @@ class GuidedWhisperASR:
     def _inventory(self):
         deadline = time.monotonic() + min(self.timeout, 30)
         root = self.model.resolve(strict=True)
-        if root != self.model or not root.is_dir():
+        def linked_directory(path):
+            return path.is_symlink() or getattr(path, 'is_junction', lambda: False)()
+        if (not root.is_dir() or not root.samefile(self.model) or
+                any(linked_directory(p) for p in (self.model, *self.model.parents))):
             raise JobBlocked('explicit_real_snapshot_required')
-        blobroot = root.parent.parent / 'blobs' if root.parent.name == 'snapshots' else root
+        blobroot = root.parent.parent / 'blobs' if root.parent.name.lower() == 'snapshots' else root
         files = sorted(root.rglob('*'))
         if len(files) > 256 or not {'model.bin', 'config.json', 'tokenizer.json'} <= {p.name for p in files if p.parent == root}:
             raise JobBlocked('incomplete_or_excessive_model_inventory')
@@ -42,10 +45,17 @@ class GuidedWhisperASR:
         inventory, total = {}, 0
         for path in files:
             target = path.resolve(strict=True)
-            if path.is_symlink() and (path.parent != root or target.parent != blobroot or blobroot.resolve() != blobroot):
-                raise JobBlocked('model_link_outside_cache')
+            if path.is_symlink():
+                link = path.readlink()
+                source = link if link.is_absolute() else path.parent / link
+                if (root.parent.name.lower() != 'snapshots' or
+                        not path.parent.samefile(root) or
+                        not target.is_relative_to(blobroot.resolve(strict=True)) or
+                        any(linked_directory(p) for p in (blobroot, *blobroot.parents)) or
+                        any(linked_directory(p) for p in source.parents)):
+                    raise JobBlocked('model_link_outside_cache:' + path.relative_to(root).as_posix())
             if path.is_dir():
-                if path.is_symlink():
+                if linked_directory(path):
                     raise JobBlocked('model_directory_link')
                 continue
             if not target.is_file():

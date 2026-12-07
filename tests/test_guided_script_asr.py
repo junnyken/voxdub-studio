@@ -166,3 +166,68 @@ def test_total_timeout_with_continuing_segments(adapter, monkeypatch, tmp_path):
         adapter.run(tmp_path / 'private.mp4', None, threading.Event(), emitted.append)
     assert emitted
     assert processes[0].poll() is not None
+
+
+@pytest.mark.parametrize('layout', ['nested', 'outside', 'linked_blobs', 'linked_subdir', 'internal_dirlink', 'linked_snapshot', 'plain_root'])
+def test_nested_snapshot_blob_policy(tmp_path, layout):
+    repo = tmp_path / 'models--fixture--whisper'
+    blobs = repo / 'blobs'
+    nested = blobs / '95'
+    nested.mkdir(parents=True)
+    blob = nested / 'hash'
+    blob.write_bytes(b'weights')
+    snapshot = repo / 'snapshots' / 'revision'
+    snapshot.mkdir(parents=True)
+    if layout == 'outside':
+        blob = tmp_path / 'private-target'
+        blob.write_bytes(b'weights')
+    elif layout in ('linked_blobs', 'linked_subdir', 'internal_dirlink'):
+        directory = blobs if layout == 'linked_blobs' else nested
+        moved = blobs / 'moved' if layout == 'internal_dirlink' else tmp_path / 'moved'
+        directory.rename(moved)
+        directory.symlink_to(moved, target_is_directory=True)
+    elif layout == 'linked_snapshot':
+        alias = repo / 'snapshots' / 'alias'
+        alias.symlink_to(snapshot, target_is_directory=True)
+        snapshot = alias
+    elif layout == 'plain_root':
+        snapshot = tmp_path / 'plain'
+        snapshot.mkdir()
+    for name in ('model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json'):
+        (snapshot / name).symlink_to(blob)
+    if layout == 'nested':
+        import os
+        for path in snapshot.iterdir():
+            path.unlink()
+            path.symlink_to(os.path.relpath(blob, snapshot))
+    engine = GuidedWhisperASR(sys.executable, snapshot)
+    if layout == 'nested':
+        digest = engine._inventory()
+        blob.write_bytes(b'changed bytes')
+        assert engine._inventory() != digest
+    else:
+        with pytest.raises(JobBlocked, match='outside_cache|explicit_real_snapshot_required') as error:
+            engine._inventory()
+        assert str(tmp_path) not in str(error.value)
+        assert 'private-target' not in str(error.value)
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='requires real Windows filesystem semantics')
+def test_windows_snapshot_case_and_short_alias(tmp_path):
+    import ctypes
+    repo = tmp_path / 'LongCacheRepositoryName'
+    blobs = repo / 'blobs' / '95'
+    blobs.mkdir(parents=True)
+    blob = blobs / 'hash'
+    blob.write_bytes(b'weights')
+    snapshot = repo / 'snapshots' / 'revision'
+    snapshot.mkdir(parents=True)
+    for name in ('model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json'):
+        (snapshot / name).symlink_to(blob)
+    expected = GuidedWhisperASR(sys.executable, snapshot)._inventory()
+    assert GuidedWhisperASR(sys.executable, str(snapshot).swapcase())._inventory() == expected
+    buffer = ctypes.create_unicode_buffer(32768)
+    get_short = ctypes.windll.kernel32.GetShortPathNameW
+    get_short.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32]
+    assert get_short(str(snapshot), buffer, len(buffer))
+    assert GuidedWhisperASR(sys.executable, buffer.value)._inventory() == expected
