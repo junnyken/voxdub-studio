@@ -6,6 +6,7 @@ import os
 from pathlib import Path, PureWindowsPath
 import platform
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -48,6 +49,89 @@ def resolve_model(root):
     if not (snapshot / 'model.bin').is_file():
         raise FileNotFoundError('tiny snapshot missing; run explicit CI preparation')
     return snapshot
+
+
+def materialize_model(snapshot, cache_root, destination):
+    """Copy required inventory after checking every raw file-link hop."""
+    cache_root, snapshot, destination = map(lambda p: Path(os.path.abspath(p)),
+                                           (cache_root, snapshot, destination))
+    repo = cache_root / 'models--Systran--faster-whisper-tiny'
+    def directories(path):
+        for parent in (path, *path.parents):
+            if parent.is_symlink() or getattr(parent, 'is_junction', lambda: False)():
+                raise ValueError('model_directory_link')
+    directories(snapshot)
+    directories(destination.parent)
+    if snapshot.parent != repo / 'snapshots' or not re.fullmatch(r'[0-9a-f]{40}', snapshot.name):
+        raise ValueError('unexpected_snapshot')
+    if not snapshot.is_dir() or destination.exists() or destination.is_symlink():
+        raise ValueError('fresh_destination_required')
+    names = ['config.json', 'model.bin', 'tokenizer.json']
+    names += [n for n in ('vocabulary.json', 'vocabulary.txt') if (snapshot / n).exists()]
+    if len(names) == 3:
+        raise ValueError('missing_model_vocabulary')
+    deadline, total, records = time.monotonic() + 30, 0, {}
+    def trace(path):
+        hops = []
+        for _ in range(9):
+            directories(path.parent)
+            if not path.is_relative_to(cache_root):
+                raise ValueError('model_link_outside_cache')
+            if (hops or path.parent != snapshot) and not any(
+                    path.is_relative_to(root) for root in (repo / 'blobs', cache_root / 'blobs')):
+                raise ValueError('unexpected_blob_path')
+            info = path.lstat()
+            if not stat.S_ISLNK(info.st_mode):
+                if not stat.S_ISREG(info.st_mode) or info.st_size <= 0:
+                    raise ValueError('model_regular_file_required')
+                return path, info, hops
+            if len(hops) == 8:
+                raise ValueError('model_link_depth')
+            raw = path.readlink()
+            hops.append({'path': str(path), 'link': str(raw)})
+            candidate = path.parent / raw
+            directories(candidate.parent)
+            path = Path(os.path.abspath(candidate))
+        raise ValueError('model_link_depth')
+    def identity(info):
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    destination.mkdir()
+    for name in names:
+        source = snapshot / name
+        target, original, hops = trace(source)
+        digest = hashlib.sha256()
+        with target.open('rb') as incoming, (destination / name).open('xb') as outgoing:
+            if identity(os.fstat(incoming.fileno())) != identity(original):
+                raise ValueError('model_changed')
+            while block := incoming.read(1024 * 1024):
+                total += len(block)
+                if total > 8 * 1024**3 or time.monotonic() > deadline:
+                    raise ValueError('model_verification_budget')
+                digest.update(block)
+                outgoing.write(block)
+            after = os.fstat(incoming.fileno())
+        copied = sha(destination / name)
+        second, checked = hashlib.sha256(), 0
+        with target.open('rb') as verify:
+            while block := verify.read(1024 * 1024):
+                checked += len(block)
+                if checked > original.st_size or time.monotonic() > deadline:
+                    raise ValueError('model_changed')
+                second.update(block)
+        source_after = second.hexdigest()
+        final, current, current_hops = trace(source)
+        if (identity(original) != identity(after) or identity(original) != identity(current)
+                or final != target or current_hops != hops or copied != digest.hexdigest()
+                or source_after != digest.hexdigest()):
+            raise ValueError('model_changed')
+        records[name] = dict(source=str(source), target=str(target), hops=hops,
+                             source_sha256=digest.hexdigest(), materialized_sha256=copied,
+                             bytes=original.st_size)
+    metadata = dict(snapshot=str(snapshot), cache_root=str(cache_root),
+                    destination=str(destination), files=records)
+    (destination.parent / 'model-materialization.json').write_text(
+        json.dumps(metadata, indent=2), encoding='utf-8')
+    return destination
 
 
 def normalized(text):
@@ -139,6 +223,7 @@ def pilot(output, model):
             'linked_parents': [str(p) for p in path.resolve().parents
                 if p.is_symlink() or getattr(p, 'is_junction', lambda: False)()]})
     (output / 'model-paths.json').write_text(json.dumps(model_paths, indent=2), encoding='utf-8')
+    model = materialize_model(model, ROOT / 'models/whisper', output / 'materialized-model')
     asr = Observed(GuidedWhisperASR(ROOT / '.venv-whisper' / (
         'Scripts/python.exe' if os.name == 'nt' else 'bin/python'), model,
         timeout_s=180, no_progress_s=120))
@@ -212,7 +297,6 @@ def pilot(output, model):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--local-preparation', action='store_true')
-    parser.add_argument('--model-root', type=Path, default=ROOT / 'models/whisper')
     parser.add_argument('--output', type=Path, default=ROOT / 'tests/artifacts/guided-real-engines')
     args = parser.parse_args(argv)
     args.output.mkdir(parents=True, exist_ok=True)
@@ -248,7 +332,7 @@ def main(argv=None):
             path = Path(tool_path(name)).absolute()
             report['tools'][name] = dict(path=str(path), sha256=sha(path), version=subprocess.check_output(
                 [str(path), '-version'], text=True, timeout=10).splitlines()[0])
-        evidence = pilot(output, resolve_model(args.model_root))
+        evidence = pilot(output, resolve_model(ROOT / 'models/whisper'))
         report.update(contract_passed=True, quality_measured=True, quality=evidence['quality'])
         report['windows_verified'] = native_windows() and not args.local_preparation
     except Exception as exc:
