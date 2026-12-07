@@ -180,13 +180,16 @@ class Win32Fake:
         self.data, self.fail, self.last_error = b'payload', None, 5
         for name in ('CreateFileW', 'CloseHandle', 'GetFileInformationByHandleEx',
                      'GetFinalPathNameByHandleW', 'GetLongPathNameW', 'GetDriveTypeW', 'ReadFile',
-                     'WriteFile', 'FlushFileBuffers', 'SetFileInformationByHandle'):
+                     'WriteFile', 'FlushFileBuffers', 'SetFileInformationByHandle',
+                     'NtSetInformationFile', 'RtlNtStatusToDosError'):
             setattr(self, name, self.function(name))
 
     def function(self, name):
         def call(*args):
             self.calls.append((name, args))
             if name == self.fail:
+                if name == 'NtSetInformationFile':
+                    return -1073741757  # STATUS_SHARING_VIOLATION
                 return ctypes.c_void_p(-1).value if name == 'CreateFileW' else 0
             if name == 'CreateFileW':
                 handle = len(self.paths) + 1
@@ -214,6 +217,10 @@ class Win32Fake:
                 args[3]._obj.value = len(data)
             elif name == 'WriteFile':
                 args[3]._obj.value = args[2]
+            elif name == 'NtSetInformationFile':
+                return 0
+            elif name == 'RtlNtStatusToDosError':
+                return self.last_error
             return 1
         return call
 
@@ -355,16 +362,35 @@ class WindowsCapabilityTests(unittest.TestCase):
         with patch.object(cache, 'read', return_value=None):
             cache.save('a' * 64 + '.json', b'payload')
         calls = [name for name, _ in fake.calls]
-        self.assertLess(calls.index('FlushFileBuffers'), calls.index('SetFileInformationByHandle'))
-        rename = next(args for name, args in fake.calls if name == 'SetFileInformationByHandle')
-        self.assertEqual(rename[1], 3)
+        self.assertLess(calls.index('FlushFileBuffers'), calls.index('NtSetInformationFile'))
+        rename = next(args for name, args in fake.calls if name == 'NtSetInformationFile')
+        self.assertEqual(rename[4], 10)
         self.assertEqual(rename[2]._obj.replace, 0)
-        self.assertEqual(rename[2]._obj.name, cache.root + '\\' + 'a' * 64 + '.json')
+        self.assertIsNone(rename[2]._obj.root)
+        self.assertEqual(rename[2]._obj.name, 'a' * 64 + '.json')
+        self.assertEqual(rename[2]._obj.length, len(('a' * 64 + '.json').encode('utf-16-le')))
         self.assertEqual(fake.closed, [rename[0]])
+        self.assertFalse(any(name == 'SetFileInformationByHandle' for name, _ in fake.calls))
         with patch.object(cache, 'read', return_value=b'payload'):
             cache.save('a' * 64 + '.json', b'payload')
             with self.assertRaisesRegex(ValueError, 'conflicting immutable'):
                 cache.save('a' * 64 + '.json', b'changed')
+        cache.close()
+
+    def test_native_rename_failure_preserves_error_and_cleans_up(self):
+        fake = Win32Fake()
+        with self.backend(fake):
+            cache = c._WindowsCache(r'C:\cache')
+        fake.fail, fake.last_error = 'NtSetInformationFile', 32
+        with patch.object(cache, 'read', return_value=None), patch.object(
+                ctypes, 'WinError', side_effect=self.error, create=True):
+            with self.assertRaises(OSError) as caught:
+                cache.save('a' * 64 + '.json', b'payload')
+        self.assertEqual(caught.exception.winerror, 32)
+        rename = next(args for name, args in fake.calls if name == 'NtSetInformationFile')
+        self.assertIn(rename[0], fake.closed)
+        self.assertEqual([args[1] for name, args in fake.calls
+                          if name == 'SetFileInformationByHandle'], [4])
         cache.close()
 
     def test_failed_publication_deletes_by_handle_and_closes(self):
@@ -391,12 +417,8 @@ class WindowsCapabilityTests(unittest.TestCase):
         with patch.object(cache, '_open', side_effect=self.error(3)):
             with self.assertRaises(OSError):
                 cache.read('a' * 64 + '.json')
-        original = fake.SetFileInformationByHandle
-        def race(*args):
-            if args[1] == 3:
-                return 0  # Destination appeared after the absence check.
-            return original(*args)
-        fake.SetFileInformationByHandle = race
+        fake.fail = 'NtSetInformationFile'  # Destination appeared after the absence check.
+        fake.last_error = 183
         with patch.object(cache, 'read', return_value=None), patch.object(
                 ctypes, 'get_last_error', return_value=183, create=True), patch.object(
                 ctypes, 'WinError', side_effect=self.error, create=True):
@@ -425,6 +447,26 @@ class WindowsCapabilityTests(unittest.TestCase):
 
 @unittest.skipUnless(os.name == 'nt', 'requires actual Win32; no Linux proof')
 class WindowsNativeCacheTests(unittest.TestCase):
+    def test_native_publication_uses_source_directory_with_unrelated_cwd(self):
+        key, value = spec(), completed(spec())
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as cwd:
+            previous = os.getcwd()
+            cache = c._WindowsCache(root)
+            try:
+                os.chdir(cwd)
+                cache.save(key['key'] + '.json', s._json(value))
+                self.assertEqual(cache.read(key['key'] + '.json'), s._json(value))
+                self.assertEqual(list(Path(cwd).iterdir()), [])
+                with self.assertRaises(OSError):
+                    os.rename(root, root + '-retarget')
+                handle = cache.api.CreateFileW(root, 0x40000000, 7, None, 3, 0x02200000, None)
+                if handle != ctypes.c_void_p(-1).value:
+                    cache.api.CloseHandle(handle)
+                    self.fail('directory WRITE handle bypassed pin after publication')
+            finally:
+                os.chdir(previous)
+                cache.close()
+
     def test_native_short_path_roundtrip(self):
         # Request actual 8.3 aliases, including any short TEMP ancestors.
         with tempfile.TemporaryDirectory(prefix='guided cache long name ') as root:

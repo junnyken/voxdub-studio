@@ -145,6 +145,11 @@ class _WindowsCache:
         from ctypes import wintypes as w
         self.ct, self.w, self.handles = ct, w, []
         self.api = ct.WinDLL('kernel32', use_last_error=True)
+        self.nt = ct.WinDLL('ntdll')
+        self.nt.NtSetInformationFile.argtypes = [w.HANDLE, ct.c_void_p, ct.c_void_p, w.ULONG, ct.c_int]
+        self.nt.NtSetInformationFile.restype = ct.c_int32
+        self.nt.RtlNtStatusToDosError.argtypes = [ct.c_int32]
+        self.nt.RtlNtStatusToDosError.restype = w.ULONG
         signatures = {
             'CreateFileW': (w.HANDLE, [w.LPCWSTR, w.DWORD, w.DWORD, ct.c_void_p, w.DWORD, w.DWORD, w.HANDLE]),
             'CloseHandle': (w.BOOL, [w.HANDLE]),
@@ -245,6 +250,8 @@ class _WindowsCache:
             self._check(self.api.CloseHandle(handle))
 
     def save(self, name, payload):
+        if not name or ntpath.basename(name) != name or any(ch in name for ch in '\\/:') or name in ('.', '..'):
+            raise ValueError('Windows cache blocked: simple publication name required')
         previous = self.read(name)
         if previous is not None:
             if previous != payload:
@@ -261,15 +268,25 @@ class _WindowsCache:
             if count.value != len(payload):
                 raise OSError('Windows cache blocked: short write')
             self._check(self.api.FlushFileBuffers(handle))
-            target = self.root + '\\' + name
+            # Native FileRenameInformation accepts a bare name with NULL root
+            # as a rename within the source directory. The Win32 wrapper instead
+            # resolves relative paths against cwd. Full-path renames internally
+            # open the target directory for WRITE, conflicting with our pins.
+            # See ntifs FILE_RENAME_INFORMATION (RootDirectory and Remarks).
+            target = name
             class Rename(ct.Structure):
                 _fields_ = [('replace', w.BYTE), ('root', w.HANDLE),
                             ('length', w.DWORD), ('name', w.WCHAR * (len(target.encode('utf-16-le')) // 2 + 1))]
             rename = Rename()
             rename.name, rename.length = target, len(target.encode('utf-16-le'))
-            # FileRenameInfo, ReplaceIfExists=False. A competing entry, including
+            # FileRenameInformation, ReplaceIfExists=False. A competing entry, including
             # a symlink, fails; the validated temporary handle never closes first.
-            self._check(self.api.SetFileInformationByHandle(handle, 3, ct.byref(rename), ct.sizeof(rename)))
+            class IoStatus(ct.Structure):
+                _fields_ = [('status', ct.c_void_p), ('information', ct.c_size_t)]
+            status_block = IoStatus()
+            status = self.nt.NtSetInformationFile(handle, ct.byref(status_block), ct.byref(rename), ct.sizeof(rename), 10)
+            if status < 0:
+                raise ct.WinError(self.nt.RtlNtStatusToDosError(status))
             published = True
         finally:
             try:
