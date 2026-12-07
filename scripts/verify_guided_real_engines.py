@@ -126,6 +126,19 @@ def pilot(output, model):
     source = ROOT / 'mau_kiem_chay.mp4'
     require(sha(source) == fixture['sha256'] and source.stat().st_size == fixture['byte'],
             'independent ASR fixture manifest mismatch')
+    # Persist lexical/resolved model paths before preflight can reject them.
+    # Only local model inventory paths, never environment or credential values.
+    cache = model.parent.parent
+    model_paths = {'snapshot': str(model), 'resolved_snapshot': str(model.resolve()),
+                   'expected_blobs': str(cache / 'blobs'),
+                   'resolved_blobs': str((cache / 'blobs').resolve()), 'files': []}
+    for path in sorted(model.iterdir()):
+        model_paths['files'].append({'name': path.name, 'symlink': path.is_symlink(),
+            'link': str(path.readlink()) if path.is_symlink() else None,
+            'resolved': str(path.resolve()),
+            'linked_parents': [str(p) for p in path.resolve().parents
+                if p.is_symlink() or getattr(p, 'is_junction', lambda: False)()]})
+    (output / 'model-paths.json').write_text(json.dumps(model_paths, indent=2), encoding='utf-8')
     asr = Observed(GuidedWhisperASR(ROOT / '.venv-whisper' / (
         'Scripts/python.exe' if os.name == 'nt' else 'bin/python'), model,
         timeout_s=180, no_progress_s=120))
