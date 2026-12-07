@@ -4,6 +4,8 @@ Not native Windows proof. These tests require existing ffmpeg/ffprobe only.
 """
 import copy
 import hashlib
+import os
+from types import SimpleNamespace
 from pathlib import Path
 import shutil
 import subprocess
@@ -173,6 +175,41 @@ class RunnerTests(unittest.TestCase):
         result = self.run_job(FixtureAdapter(), kinds=('ocr',))
         self.assertEqual(result['state'], 'blocked')
         self.assertFalse(result['resume_supported'])
+
+
+class DigestTests(unittest.TestCase):
+    def test_shared_signatures_checked_before_after_and_path(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'source.mp4'
+            path.write_bytes(b'original')
+            for signatures, blocked in (([('id',)] * 3, False),
+                                        ([('id',), ('mutated',), ('id',)], True),
+                                        ([('id',), ('id',), ('replacement',)], True)):
+                with patch.object(jobs, '_source_signature', side_effect=signatures) as signature:
+                    if blocked:
+                        with self.assertRaisesRegex(jobs.JobBlocked, 'acquisition_changed'):
+                            r._digest(path, threading.Event())
+                    else:
+                        self.assertEqual(r._digest(path, threading.Event()),
+                                         (hashlib.sha256(b'original').hexdigest(), 8))
+                        self.assertEqual(signature.call_count, 3)
+                        self.assertIn('fd', signature.call_args_list[0].kwargs)
+                        self.assertIn('fd', signature.call_args_list[1].kwargs)
+                        self.assertEqual(signature.call_args_list[2].kwargs, {'path': path})
+
+    @unittest.skipUnless(os.name == 'nt', 'Native Windows descriptor/path metadata')
+    def test_native_digest_ignores_incompatible_crt_identity(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'source.mp4'
+            path.write_bytes(b'original')
+            real_fstat = os.fstat
+            def crt_stat(fd):
+                value = real_fstat(fd)
+                return SimpleNamespace(st_size=value.st_size, st_dev=0, st_ino=0,
+                                       st_mtime_ns=0, st_ctime_ns=0)
+            with patch.object(os, 'fstat', side_effect=crt_stat):
+                self.assertEqual(r._digest(path, threading.Event()),
+                                 (hashlib.sha256(b'original').hexdigest(), 8))
 
 
 class ProjectionTests(unittest.TestCase):

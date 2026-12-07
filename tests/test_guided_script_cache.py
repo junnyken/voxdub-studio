@@ -179,7 +179,7 @@ class Win32Fake:
         self.paths, self.attributes, self.closed, self.calls = {}, {}, [], []
         self.data, self.fail, self.last_error = b'payload', None, 5
         for name in ('CreateFileW', 'CloseHandle', 'GetFileInformationByHandleEx',
-                     'GetFinalPathNameByHandleW', 'GetDriveTypeW', 'ReadFile',
+                     'GetFinalPathNameByHandleW', 'GetLongPathNameW', 'GetDriveTypeW', 'ReadFile',
                      'WriteFile', 'FlushFileBuffers', 'SetFileInformationByHandle'):
             setattr(self, name, self.function(name))
 
@@ -205,6 +205,9 @@ class Win32Fake:
                     path = '\\\\?\\Volume{mock}\\'
                 args[1].value = path
                 return len(args[1].value)
+            elif name == 'GetLongPathNameW':
+                args[1].value = args[0]
+                return len(args[0])
             elif name == 'ReadFile':
                 data = self.data[:args[2]]
                 ctypes.memmove(args[1], data, len(data))
@@ -276,6 +279,37 @@ class WindowsCapabilityTests(unittest.TestCase):
                          guid + r'\parent\Cache-other', r'C:\Parent\Cache'):
             with self.assertRaisesRegex(ValueError, 'final path mismatch'):
                 backend._validate(3, directory=True, expected=expected)
+
+    def test_locked_short_alias_expands_to_same_handle_long_path(self):
+        fake = Win32Fake()
+        original = fake.GetFinalPathNameByHandleW
+        def final_path(handle, buffer, size, flags):
+            original(handle, buffer, size, flags)
+            buffer.value = buffer.value.replace('RUNNER~1', 'runneradmin')
+            return len(buffer.value)
+        def long_path(path, buffer, size):
+            fake.calls.append(('GetLongPathNameW', (path,)))
+            buffer.value = path.replace('RUNNER~1', 'runneradmin')
+            return len(buffer.value)
+        fake.GetFinalPathNameByHandleW = final_path
+        fake.GetLongPathNameW = long_path
+        with self.backend(fake):
+            backend = c._WindowsCache(r'C:\Users\RUNNER~1\cache')
+        self.addCleanup(backend.close)
+        self.assertEqual(fake.paths[3], r'\\?\Volume{mock}\Users\RUNNER~1')
+        self.assertEqual(backend.root, r'\\?\Volume{mock}\Users\runneradmin\cache')
+        self.assertEqual(len([x for x in fake.calls if x[0] == 'GetLongPathNameW']), 1)
+        # A same-parent arbitrary name is not an alias, and other parents or
+        # volumes must fail before asking Windows to expand anything.
+        for expected in (r'\\?\Volume{mock}\Users\differentpath',
+                         r'\\?\Volume{mock}\Other\RUNNER~1',
+                         r'\\?\Volume{other}\Users\RUNNER~1'):
+            with self.assertRaisesRegex(ValueError, 'final path mismatch'):
+                backend._validate(3, directory=True, expected=expected)
+        fake.attributes[3] = 0x410
+        with self.assertRaisesRegex(ValueError, 'reparse point'):
+            backend._validate(3, directory=True,
+                              expected=r'\\?\Volume{mock}\Users\RUNNER~1')
 
     def test_capability_probe_uses_windows_backend_and_propagates_failure(self):
         with patch.object(c.os, 'name', 'nt'), patch.object(c, '_WindowsCache') as backend, patch.object(
@@ -388,6 +422,22 @@ class WindowsCapabilityTests(unittest.TestCase):
 
 @unittest.skipUnless(os.name == 'nt', 'requires actual Win32; no Linux proof')
 class WindowsNativeCacheTests(unittest.TestCase):
+    def test_native_short_path_roundtrip(self):
+        # Request actual 8.3 aliases, including any short TEMP ancestors.
+        with tempfile.TemporaryDirectory(prefix='guided cache long name ') as root:
+            api = ctypes.WinDLL('kernel32', use_last_error=True)
+            api.GetShortPathNameW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+            api.GetShortPathNameW.restype = wintypes.DWORD
+            buffer = ctypes.create_unicode_buffer(32768)
+            length = api.GetShortPathNameW(root, buffer, len(buffer))
+            self.assertTrue(0 < length < len(buffer))
+            # Volumes may disable alias creation; still exercise the actual API
+            # result without skipping or pretending a synthetic alias exists.
+            key, value = spec(), completed(spec())
+            c.save_completed_chunk(buffer.value, key, value)
+            self.assertEqual(c.load_completed_chunk(root, key), value)
+            self.assertEqual(c.load_completed_chunk(buffer.value, key), value)
+
     def test_native_roundtrip_immutable_conflict_and_directory_locks(self):
         key, value = spec(), completed(spec())
         with tempfile.TemporaryDirectory() as root:

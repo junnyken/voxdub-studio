@@ -150,6 +150,7 @@ class _WindowsCache:
             'CloseHandle': (w.BOOL, [w.HANDLE]),
             'GetFileInformationByHandleEx': (w.BOOL, [w.HANDLE, ct.c_int, ct.c_void_p, w.DWORD]),
             'GetFinalPathNameByHandleW': (w.DWORD, [w.HANDLE, w.LPWSTR, w.DWORD, w.DWORD]),
+            'GetLongPathNameW': (w.DWORD, [w.LPCWSTR, w.LPWSTR, w.DWORD]),
             'GetDriveTypeW': (w.UINT, [w.LPCWSTR]),
             'ReadFile': (w.BOOL, [w.HANDLE, ct.c_void_p, w.DWORD, ct.POINTER(w.DWORD), ct.c_void_p]),
             'WriteFile': (w.BOOL, [w.HANDLE, ct.c_void_p, w.DWORD, ct.POINTER(w.DWORD), ct.c_void_p]),
@@ -209,9 +210,20 @@ class _WindowsCache:
         # Win32 can return doubled separators at the volume-GUID root.
         # Normalize lexically without resolving through mutable DOS drives.
         final = ntpath.normpath(buffer.value)
-        if length >= len(buffer) or (expected is not None and
-                ntpath.normcase(final) != ntpath.normcase(ntpath.normpath(expected))):
+        if length >= len(buffer):
             raise ValueError('Windows cache blocked: final path mismatch')
+        if expected is not None:
+            expected = ntpath.normpath(expected)
+            if ntpath.normcase(final) != ntpath.normcase(expected):
+                # Expand only the locked component under the already canonical,
+                # pinned parent. Both handles deny WRITE/DELETE sharing and the
+                # child was checked for reparse points. No DOS/volume fallback.
+                if ntpath.normcase(ntpath.dirname(final)) != ntpath.normcase(ntpath.dirname(expected)):
+                    raise ValueError('Windows cache blocked: final path mismatch')
+                expanded = ct.create_unicode_buffer(32768)
+                size = self._check(self.api.GetLongPathNameW(expected, expanded, len(expanded)))
+                if size >= len(expanded) or ntpath.normcase(ntpath.normpath(expanded.value)) != ntpath.normcase(final):
+                    raise ValueError('Windows cache blocked: final path mismatch')
         return final
 
     def read(self, name):

@@ -41,17 +41,17 @@ def _tool(name):
 def _digest(path, cancel):
     digest = hashlib.sha256()
     with path.open('rb') as stream:
-        before = os.fstat(stream.fileno())
-        if not 0 < before.st_size <= jobs.MAX_SOURCE_BYTES:
+        before = jobs._source_signature(fd=stream.fileno())
+        size = os.fstat(stream.fileno()).st_size
+        if not 0 < size <= jobs.MAX_SOURCE_BYTES:
             raise jobs.JobBlocked('bounded_acquisition_required')
         while block := stream.read(1024 * 1024):
             jobs._check(cancel)
             digest.update(block)
-        after = os.fstat(stream.fileno())
-    signature = lambda st: (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
-    if signature(before) != signature(after) or signature(after) != signature(path.lstat()):
-        raise jobs.JobBlocked('acquisition_changed')
-    return digest.hexdigest(), after.st_size
+        after = jobs._source_signature(fd=stream.fileno())
+        if before != after or after != jobs._source_signature(path=path):
+            raise jobs.JobBlocked('acquisition_changed')
+    return digest.hexdigest(), size
 
 
 def _audio(path, cancel):

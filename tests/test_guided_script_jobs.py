@@ -212,14 +212,21 @@ def test_source_change_during_copy_blocked(media, monkeypatch, change):
                 # blocked swap cannot substitute another file under the reader.
                 if os.name != 'nt':
                     raise
-                pytest.skip('Windows CRT handle denies source replacement while open')
+                assert replacement.exists()
+                assert media.read_bytes() == original
+                raise
         else:
             with media.open('r+b') as stream:
                 stream.seek(len(original) // 2)
                 stream.write(bytes([original[len(original) // 2] ^ 1]))
     monkeypatch.setattr(jobs, '_check', mutate)
-    with pytest.raises(jobs.JobBlocked, match='^source_changed$'):
+    with pytest.raises((jobs.JobBlocked, PermissionError)) as blocked:
         jobs._acquire(media, media.parent, threading.Event(), None, None)
+    if isinstance(blocked.value, PermissionError):
+        assert os.name == 'nt' and change == 'same_path_replace'
+    else:
+        assert str(blocked.value) == 'source_changed'
+    assert changed
     assert not list(media.parent.glob('guided-script-*'))
 
 
