@@ -171,12 +171,13 @@ class _WindowsCache:
             raise ValueError('Windows cache blocked: local fixed-drive path required')
         try:
             current = '\\\\?\\' + drive + '\\'
-            handle = self._open(current, 0x80, 3)
+            # LIST_DIRECTORY | READ_ATTRIBUTES: metadata-only opens do not pin sharing.
+            handle = self._open(current, 0x81, 3)
             self.handles.append(handle)
             current = self._validate(handle, directory=True)
             for part in filter(None, parts):
                 expected = current.rstrip('\\') + '\\' + part
-                handle = self._open(expected, 0x80, 3)
+                handle = self._open(expected, 0x81, 3)
                 self.handles.append(handle)
                 current = self._validate(handle, directory=True, expected=expected)
             self.root = current.rstrip('\\')

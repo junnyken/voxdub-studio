@@ -233,6 +233,9 @@ class WindowsCapabilityTests(unittest.TestCase):
             cache = c._WindowsCache(r'C:\parent\cache')
         opens = [args for name, args in fake.calls if name == 'CreateFileW']
         self.assertEqual(len(opens), 3)
+        # Every directory, including the volume root, needs real data/list access.
+        self.assertTrue(all(args[1] & 0x1 for args in opens))
+        self.assertTrue(all(args[1] == 0x81 for args in opens))
         self.assertTrue(all(args[2] == 1 and args[5] == 0x02200000 for args in opens))
         self.assertFalse(fake.closed)
         self.assertTrue(all(args[3] == 1 for name, args in fake.calls
