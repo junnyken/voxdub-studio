@@ -172,6 +172,39 @@ jobs:
           path: tests/artifacts/guided-windows/
           if-no-files-found: warn
 
+      # Explicit network preparation; actual-engine execution below is offline.
+      - name: VG7 prepare isolated Whisper using existing installer functions
+        run: python -c "import sys; sys.path.insert(0, 'scripts'); import setup_whisper as s; s.step_venv(); s.step_install()"
+
+      - name: VG7 download tiny into the existing Whisper model root
+        shell: pwsh
+        run: |
+          .venv-whisper/Scripts/python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-tiny', cache_dir='models/whisper')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: VG7 prepare pinned OCR in its dedicated environment
+        shell: pwsh
+        run: |
+          python -m venv .venv-ocr
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .venv-ocr/Scripts/python.exe -m pip install rapidocr-onnxruntime==1.4.4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: VG7 actual Windows ASR and OCR pilot (offline, 900 second budget)
+        env:
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+          PYTHONUTF8: "1"
+        run: python scripts/verify_guided_real_engines.py
+
+      - name: Upload VG7 actual engine evidence (including failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guided-real-engines-${{ github.sha }}
+          path: tests/artifacts/guided-real-engines/
+          if-no-files-found: warn
+
       - name: Một lượt dub thật, dừng ở bước dịch
         env:
           WHISPER_MODEL: tiny
