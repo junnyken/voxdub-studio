@@ -4,8 +4,8 @@ Audio-only ALAC chunks share exact half-open sample boundaries, without context.
 Only the final chunk may cover less than one sample beyond declared duration;
 projected evidence remains within the source. ASR word timing is model dependent.
 OCR is blocked: re-encoding video cannot promise exact source frame coordinates.
-Windows is explicitly blocked by cache's pinned-path capability guard. No model
-installation/inference fallback. Trusted adapters must stop/reap before returning.
+Windows uses the cache's pinned Win32 backend. No model installation/inference
+fallback. Trusted adapters must stop/reap before returning.
 Caller keeps acquired bytes/root immutable and exclusively owned during the run;
 path checks/hash verification are not protection against a hostile concurrent owner.
 """
@@ -164,8 +164,7 @@ def run_chunked_extraction(acquired_path, projectroot, cache_root, settings, can
             raise jobs.JobBlocked('positive_segment_timeout_required')
         root = jobs._safe(projectroot)
         # Capability guard before any extraction; no weaker Windows path fallback.
-        fd = cache._root_fd(cache_root)
-        os.close(fd)
+        cache.check_pinned_io(cache_root)
         path = jobs._safe(acquired_path)
         if not path.is_file() or path.suffix.lower() != '.mp4' or path.relative_to(root).as_posix() != acquisition['local_ref']:
             raise jobs.JobBlocked('explicit_acquired_root_reference_required')

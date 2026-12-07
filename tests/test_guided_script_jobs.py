@@ -1,6 +1,7 @@
 """Real ffmpeg acquisition; injected fixture adapters test control flow, not ASR/OCR accuracy."""
 import hashlib
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -68,7 +69,10 @@ def test_real_acquisition_missing_engine_no_cloud(media, monkeypatch):
     assert manifest['duration'] == pytest.approx(1)
     copied = media.parent / manifest['local_ref']
     assert copied.read_bytes() == media.read_bytes()
-    assert copied.parent.stat().st_mode & 0o077 == 0
+    if os.name != 'nt':
+        assert copied.parent.stat().st_mode & 0o077 == 0
+    else:
+        assert_windows_directory_acl(copied.parent)
     assert result['session']['source']['hash_status'] == 'caller_supplied_unverified'
     assert json.loads((copied.parent / 'result.json').read_text())['state'] == 'engine_missing'
 
@@ -137,7 +141,12 @@ def test_changed_source_and_symlink_rejected(media):
     result = run(media, expected_sha256='0' * 64)
     assert result['reason'] == 'source_changed'
     alias = media.parent / 'alias.mp4'
-    alias.symlink_to(media)
+    try:
+        alias.symlink_to(media)
+    except OSError as exc:
+        if os.name == 'nt' and getattr(exc, 'winerror', None) == 1314:
+            pytest.skip('Windows symlink privilege unavailable; hash rejection verified above')
+        raise
     assert run(alias)['reason'] == 'symlink_or_traversal'
     assert media.read_bytes() == original
 
@@ -148,3 +157,118 @@ def test_installed_wrappers_precisely_blocked(media):
         result = jobs.run_local_extraction(media, media.parent, settings, threading.Event(), rights=RIGHTS, kinds=(kind,))
         assert result['state'] == 'failed' and reason in result['reason']
         assert result['stage'] == 'preflight' and result['cache_keys'] == {}
+
+
+def assert_windows_directory_acl(path):
+    """Check a real DACL exists; inherited ACL is not a POSIX owner-only claim."""
+    import ctypes
+    from ctypes import wintypes as w
+    api = ctypes.WinDLL('advapi32', use_last_error=True)
+    api.GetFileSecurityW.argtypes = [w.LPCWSTR, w.DWORD, w.LPVOID, w.DWORD, ctypes.POINTER(w.DWORD)]
+    api.GetFileSecurityW.restype = w.BOOL
+    api.GetSecurityDescriptorDacl.argtypes = [w.LPVOID, ctypes.POINTER(w.BOOL),
+                                            ctypes.POINTER(w.LPVOID), ctypes.POINTER(w.BOOL)]
+    api.GetSecurityDescriptorDacl.restype = w.BOOL
+    needed = w.DWORD()
+    api.GetFileSecurityW(str(path), 4, None, 0, ctypes.byref(needed))
+    assert needed.value > 0
+    descriptor = ctypes.create_string_buffer(needed.value)
+    assert api.GetFileSecurityW(str(path), 4, descriptor, needed.value, ctypes.byref(needed))
+    present, defaulted, acl = w.BOOL(), w.BOOL(), w.LPVOID()
+    assert api.GetSecurityDescriptorDacl(descriptor, ctypes.byref(present),
+                                        ctypes.byref(acl), ctypes.byref(defaulted))
+    assert present.value and acl.value, 'Missing/null DACL grants unrestricted access'
+
+
+def test_real_acquisition_expected_identity_and_binary_copy(media):
+    original = media.read_bytes()
+    result = run(media, expected_sha256=hashlib.sha256(original).hexdigest(),
+                 expected_size=len(original))
+    assert result['state'] == 'engine_missing'
+    manifest = result['acquisition']
+    assert manifest['verification'] == 'bytes_copied_and_sha256_verified'
+    assert (manifest['width'], manifest['height'], manifest['fps']) == (64, 64, 10)
+    assert (media.parent / manifest['local_ref']).read_bytes() == original
+
+
+@pytest.mark.parametrize('change', ['same_size_tamper', 'same_path_replace'])
+def test_source_change_during_copy_blocked(media, monkeypatch, change):
+    original_check = jobs._check
+    changed = False
+    def mutate(cancel):
+        nonlocal changed
+        original_check(cancel)
+        if changed:
+            return
+        changed = True
+        original = media.read_bytes()
+        if change == 'same_path_replace':
+            replacement = media.with_name('replacement.mp4')
+            replacement.write_bytes(original)
+            try:
+                os.replace(replacement, media)
+            except PermissionError:
+                # CRT source handles can deny delete sharing on Windows. A
+                # blocked swap cannot substitute another file under the reader.
+                if os.name != 'nt':
+                    raise
+                pytest.skip('Windows CRT handle denies source replacement while open')
+        else:
+            with media.open('r+b') as stream:
+                stream.seek(len(original) // 2)
+                stream.write(bytes([original[len(original) // 2] ^ 1]))
+    monkeypatch.setattr(jobs, '_check', mutate)
+    with pytest.raises(jobs.JobBlocked, match='^source_changed$'):
+        jobs._acquire(media, media.parent, threading.Event(), None, None)
+    assert not list(media.parent.glob('guided-script-*'))
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Native Windows descriptor/path metadata')
+def test_windows_uses_handle_metadata_not_crt_stat(media, monkeypatch):
+    # Synthetic CRT fields deliberately disagree with path stat. Identity must
+    # still come from actual Win32 volume/file IDs and native timestamps.
+    real_fstat = os.fstat
+    def crt_stat(fd):
+        value = real_fstat(fd)
+        return SimpleNamespace(st_mode=value.st_mode, st_size=value.st_size,
+                               st_dev=0, st_ino=0, st_mtime_ns=0, st_ctime_ns=0)
+    monkeypatch.setattr(os, 'fstat', crt_stat)
+    assert run(media)['state'] == 'engine_missing'
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Native Windows identity replacement')
+def test_windows_same_size_same_timestamp_replacement_has_new_identity(media):
+    before = jobs._source_signature(path=media)
+    timestamps = media.stat()
+    replacement = media.with_name('replacement.mp4')
+    replacement.write_bytes(media.read_bytes())
+    os.utime(replacement, ns=(timestamps.st_atime_ns, timestamps.st_mtime_ns))
+    os.replace(replacement, media)
+    assert jobs._source_signature(path=media) != before
+
+
+def test_same_path_replaced_between_metadata_and_open_blocked(media, monkeypatch):
+    original_open = jobs.os.open
+    original_bytes = media.read_bytes()
+    timestamps = media.stat()
+    replacement = media.with_name('replacement.mp4')
+    replacement.write_bytes(original_bytes)
+    os.utime(replacement, ns=(timestamps.st_atime_ns, timestamps.st_mtime_ns))
+    def swap_then_open(path, flags, *args, **kwargs):
+        if path == media:
+            os.replace(replacement, media)
+        return original_open(path, flags, *args, **kwargs)
+    monkeypatch.setattr(jobs.os, 'open', swap_then_open)
+    with pytest.raises(jobs.JobBlocked, match='^source_changed$'):
+        jobs._acquire(media, media.parent, threading.Event(), None, None)
+    assert not list(media.parent.glob('guided-script-*'))
+
+
+def test_blocked_adapter_diagnostic_does_not_leak_text(media):
+    class BlockedAdapter:
+        def preflight(self, settings):
+            raise jobs.JobBlocked('private source text or credentials')
+    result = run(media, kinds=('ocr',), adapters={'ocr': BlockedAdapter()})
+    assert result['state'] == 'failed'
+    assert result['reason'] == 'local_job_blocked'
+    assert 'private source text' not in json.dumps(result)

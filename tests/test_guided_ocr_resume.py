@@ -1,7 +1,8 @@
 """Mocked engine control/provenance tests; no OCR accuracy claim or model IO."""
 import copy
-import hashlib
 import json
+import shutil
+import subprocess
 import threading
 
 import pytest
@@ -10,17 +11,22 @@ from autodub import guided_ocr_resume as resume
 from autodub import guided_script_ocr as ocr
 from autodub import guided_script_session as session
 from autodub.guided_script_jobs import JobCancelled
+from autodub import guided_script_jobs as jobs
 
 
 @pytest.fixture
 def host(tmp_path, monkeypatch):
-    media = tmp_path / 'source.mp4'
-    media.write_bytes(b'explicit fake acquired source')
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('Real ffmpeg/ffprobe unavailable; source acquisition not verified')
+    original = tmp_path / 'source.mp4'
+    def acquire(color):
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                        f'color=c={color}:s=64x64:r=10:d=3', '-c:v', 'libx264', str(original)],
+                       check=True, timeout=15, capture_output=True)
+        return jobs._acquire(original, tmp_path, threading.Event(), None, None)
+    _, media, acquisition = acquire('black')
     root = tmp_path / 'cache'
     root.mkdir()
-    acquisition = dict(media_sha256=hashlib.sha256(media.read_bytes()).hexdigest(),
-        size_bytes=media.stat().st_size, duration=3.0, local_ref='source.mp4',
-        verification='bytes_copied_and_sha256_verified')
     rights = dict(status='declared', declarer='fixture', declared_at='2026-12-04', scope='test')
     adapter = ocr.GuidedOCRAdapter(every_s=2, max_frames=2)
     adapter._inventory = {'fixture': True}
@@ -55,12 +61,17 @@ def host(tmp_path, monkeypatch):
                 raise JobCancelled()
         receive(dict(event='done'))
     monkeypatch.setattr(ocr, 'run_json_worker', worker)
+    def replace_source():
+        nonlocal media
+        _, media, updated = acquire('white')
+        acquisition.clear()
+        acquisition.update(updated)
     def run(**kwargs):
         return resume.run_ocr_resume(media, tmp_path, root, None, threading.Event(),
             acquisition=acquisition, rights=rights, adapter=adapter, **kwargs)
     return dict(run=run, acquisition=acquisition, rights=rights, media=media,
                 metadata=metadata, control=control, sampled=sampled, inferred=inferred,
-                cache=root, adapter=adapter, project=tmp_path)
+                cache=root, adapter=adapter, project=tmp_path, replace_source=replace_source)
 
 
 def test_cancel_after_completed_frame_reuses_original_grid(host):
@@ -111,9 +122,9 @@ def test_identity_invalidation(host, change):
     elif change == 'options':
         host['metadata']['options']['recognition_text_score'] = .1
     else:
-        host['media'].write_bytes(b'changed acquired source bytes')
-        host['acquisition'].update(media_sha256=hashlib.sha256(host['media'].read_bytes()).hexdigest(),
-                                   size_bytes=host['media'].stat().st_size)
+        before = host['acquisition']['media_sha256']
+        host['replace_source']()
+        assert host['acquisition']['media_sha256'] != before
     second = host['run']()
     assert second['state'] == 'extracted' and second['reused_frames'] == 0
 
@@ -201,3 +212,17 @@ def test_adapter_rejects_invalid_original_grid_selection(host, selection):
         host['adapter'].run(host['media'], None, threading.Event(), lambda row: None,
                             frame_indices=selection)
     assert not host['sampled'] and not host['inferred']
+
+
+def test_mutated_acquired_bytes_block_before_cache_or_engine(host, monkeypatch):
+    assert host['run']()['state'] == 'extracted'
+    host['inferred'].clear()
+    monkeypatch.setattr(resume.cache, 'load_completed_chunk', lambda *a: pytest.fail('cache IO'))
+    media = host['media']
+    original = media.read_bytes()
+    with media.open('r+b') as stream:
+        stream.seek(len(original) // 2)
+        stream.write(bytes([original[len(original) // 2] ^ 1]))
+    assert media.stat().st_size == len(original)
+    assert host['run']()['reason'] == 'acquisition_hash_mismatch'
+    assert host['inferred'] == []

@@ -10,6 +10,7 @@ clears active confirmations); this module accepts only raw unreviewed records.
 import copy
 import json
 import math
+import ntpath
 import os
 from pathlib import Path
 import stat
@@ -142,7 +143,6 @@ class _WindowsCache:
     def __init__(self, root):
         import ctypes as ct
         from ctypes import wintypes as w
-        import ntpath
         self.ct, self.w, self.handles = ct, w, []
         self.api = ct.WinDLL('kernel32', use_last_error=True)
         signatures = {
@@ -159,7 +159,7 @@ class _WindowsCache:
         for name, (result, args) in signatures.items():
             function = getattr(self.api, name)
             function.restype, function.argtypes = result, args
-        path = os.fspath(root)
+        path = os.fspath(root).replace('/', '\\')
         drive, tail = ntpath.splitdrive(path)
         parts = tail.split('\\')[1:]
         if (not tail.startswith('\\') or len(drive) != 2 or drive[1] != ':' or not drive[0].isascii()
@@ -206,9 +206,13 @@ class _WindowsCache:
         buffer = ct.create_unicode_buffer(32768)
         # VOLUME_NAME_GUID avoids later drive-letter/DOS-device remapping.
         length = self._check(self.api.GetFinalPathNameByHandleW(handle, buffer, len(buffer), 1))
-        if length >= len(buffer) or (expected is not None and buffer.value.casefold() != expected.casefold()):
+        # Win32 can return doubled separators at the volume-GUID root.
+        # Normalize lexically without resolving through mutable DOS drives.
+        final = ntpath.normpath(buffer.value)
+        if length >= len(buffer) or (expected is not None and
+                ntpath.normcase(final) != ntpath.normcase(ntpath.normpath(expected))):
             raise ValueError('Windows cache blocked: final path mismatch')
-        return buffer.value
+        return final
 
     def read(self, name):
         path = self.root + '\\' + name
@@ -271,6 +275,16 @@ class _WindowsCache:
                 error = error or exc
         if error is not None:
             raise error
+
+
+def check_pinned_io(root):
+    """Probe the same pinned backend used by cache reads and publications."""
+    if os.name == 'nt':
+        backend = _WindowsCache(root)
+        backend.close()
+    else:
+        fd = _root_fd(root)
+        os.close(fd)
 
 
 def _root_fd(root):

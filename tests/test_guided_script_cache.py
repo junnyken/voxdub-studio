@@ -248,6 +248,45 @@ class WindowsCapabilityTests(unittest.TestCase):
             c._WindowsCache(r'C:\junction\cache')
         self.assertEqual(fake.closed, [2, 1])
 
+    def test_api_guid_paths_normalize_separators_and_case_without_aliasing(self):
+        fake = Win32Fake()
+        guid = r'\\?\Volume{12345678-1234-1234-1234-123456789abc}'
+        original = fake.GetFinalPathNameByHandleW
+
+        def final_path(handle, buffer, size, flags):
+            original(handle, buffer, size, flags)
+            # API-shaped volume root with an extra trailing separator, followed
+            # by normalized child paths; the old string comparison rejects it.
+            path = fake.paths[handle]
+            if path == '\\\\?\\C:\\':
+                buffer.value = guid + '\\\\'
+            else:
+                buffer.value = path.replace('Volume{12345678', 'volume{12345678').replace('Parent', 'parent')
+                buffer.value = buffer.value.replace('\\\\Cache', '\\Cache')
+            return len(buffer.value)
+
+        fake.GetFinalPathNameByHandleW = final_path
+        with self.backend(fake):
+            backend = c._WindowsCache('C:/Parent/Cache')
+        self.addCleanup(backend.close)
+        self.assertEqual(backend.root, guid.replace('Volume', 'volume') + r'\parent\Cache')
+        for expected in (guid + r'\PARENT/Cache', guid.upper() + r'\parent\cache'):
+            backend._validate(3, directory=True, expected=expected)
+        for expected in (guid.replace('123456789abc', '123456789abd') + r'\parent\Cache',
+                         guid + r'\parent\Cache-other', r'C:\Parent\Cache'):
+            with self.assertRaisesRegex(ValueError, 'final path mismatch'):
+                backend._validate(3, directory=True, expected=expected)
+
+    def test_capability_probe_uses_windows_backend_and_propagates_failure(self):
+        with patch.object(c.os, 'name', 'nt'), patch.object(c, '_WindowsCache') as backend, patch.object(
+                c, '_root_fd', side_effect=AssertionError('POSIX backend called')):
+            c.check_pinned_io('root')
+            backend.assert_called_once_with('root')
+            backend.return_value.close.assert_called_once_with()
+            backend.side_effect = OSError('blocked')
+            with self.assertRaises(OSError):
+                c.check_pinned_io('root')
+
     def test_rejects_unsafe_roots_before_open(self):
         for root in (r'C:\parent\..\cache', r'\\server\share\cache',
                      r'\\?\C:\cache', r'C:cache', r'C:\cache:ads', r'C:\cache.'):

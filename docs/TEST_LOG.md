@@ -1,5 +1,22 @@
 # TEST_LOG.md — VoxDub Studio
 
+## Windows VG7 follow-up — 07/12/2026
+
+- After user manual redeploy, app health200 source a00e4988a6ce/DBconnected.
+  Worker historicalhost still certificate expired15Nov; no TLSbypass/no cloudjob.
+- Windows run47325113544 packaging pass, but nativegate47324974597 actual
+  evidence103passed18failed1skip: cachefinalpath mismatch, POSIXcapability probe,
+  WindowsCRT fstat/pathidentity mismatch, POSIX0700assertion and invalidOCRfixture.
+- Repairs normalize finalGUIDpaths lexically without relaxing volume/reparse;
+  resume checks Win32backend; acquisition compares Win32handle metadata consistently,
+  preserving samepathswap/mutation detection. Tests use platform-correctdirectory
+  checks (WindowsDACLpresence not owneronlyclaim); OCRsourcefixture actualMP4.
+- Main focused **97passed,3nativeWindowsskipped**, exit0,20.77s.
+  Full **3823passed,8skipped,2warnings**, exit0,554.41s. Skip6Windowsnative/console
+  +OCRoptin/preparation. ActualWin32native gate must rerun before acceptance.
+- No newWindowsCI/paidcall/productionwrite; GitHubprivatecache empty at check.
+
+
 ## VG source→grounded script→template — 04/12/2026
 
 - Generic local scripts/storyboard removed brand hardcoding/proof fallback and

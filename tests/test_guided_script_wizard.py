@@ -1,5 +1,6 @@
 """Native UI orchestration fixtures only: no actual ASR/OCR/media accuracy proof."""
 import copy
+import os
 import time
 from threading import Event
 
@@ -164,7 +165,14 @@ def test_mocked_job_partial_cancel_and_close_lifecycle(wizard, app, monkeypatch)
     def job(source, root, settings, cancel, **kwargs):
         started.set()
         assert root.parent == wizard.project_root
-        assert root.stat().st_mode & 0o777 == 0o700
+        assert root.is_dir() and not root.is_symlink()
+        if os.name != 'nt':
+            assert root.stat().st_mode & 0o777 == 0o700
+        else:
+            # Windows tempfile directories use the parent's ACL; 0700 does
+            # not establish owner-only access on Windows. Inspect the DACL.
+            from tests.test_guided_script_jobs import assert_windows_directory_acl
+            assert_windows_directory_acl(root)
         assert kwargs['rights']['status'] == 'declared'
         cancel.wait(2)
         return dict(session=session(), state='cancelled', acquisition=None)

@@ -7,7 +7,8 @@ must reuse those wrappers, preserve raw emissions, verify installed model/versio
 in preflight, enforce its own finite resource/time budget, and stop/reap actual
 engine work before returning/raising. Injected adapters are trusted Python code,
 not a plugin/untrusted input API; tests use fixtures, NOT accuracy evidence.
-No cache reuse/chunk resume. Each call creates a private attempt and snapshot.
+No cache reuse/chunk resume. Each call creates a unique tempfile attempt and
+snapshot: POSIX mode 0700; Windows inherits parent ACLs, not an owner-only promise.
 """
 import hashlib
 import json
@@ -40,7 +41,10 @@ def _check(cancel):
 
 def _safe(path):
     path = Path(path).absolute()
-    if '..' in path.parts or any(p.is_symlink() for p in (path, *path.parents)):
+    if '..' in path.parts or any(
+            p.is_symlink() or (p.exists() and getattr(p.lstat(), 'st_file_attributes', 0)
+                               & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400))
+            for p in (path, *path.parents)):
         raise JobBlocked('symlink_or_traversal')
     return path
 
@@ -78,6 +82,69 @@ class _ProbeBudget:
                 proc.wait(timeout=5)
 
 
+def _windows_signature(fd=None, path=None):
+    """Use one Win32 metadata API for both CRT descriptors and paths.
+
+    CRT fstat and path stat can expose different inode/time fields. Path handles
+    inspect reparse points themselves and allow deletion so swaps stay visible.
+    """
+    import ctypes
+    from ctypes import wintypes as w
+    import msvcrt
+
+    class Info(ctypes.Structure):
+        _fields_ = [('attributes', w.DWORD), ('created', w.FILETIME),
+                    ('accessed', w.FILETIME), ('written', w.FILETIME),
+                    ('volume', w.DWORD), ('size_hi', w.DWORD), ('size_lo', w.DWORD),
+                    ('links', w.DWORD), ('index_hi', w.DWORD), ('index_lo', w.DWORD)]
+
+    api = ctypes.WinDLL('kernel32', use_last_error=True)
+    api.CreateFileW.argtypes = [w.LPCWSTR, w.DWORD, w.DWORD, w.LPVOID,
+                               w.DWORD, w.DWORD, w.HANDLE]
+    api.CreateFileW.restype = w.HANDLE
+    api.GetFileInformationByHandle.argtypes = [w.HANDLE, ctypes.POINTER(Info)]
+    api.GetFileInformationByHandle.restype = w.BOOL
+    class BasicInfo(ctypes.Structure):
+        _fields_ = [('created', ctypes.c_longlong), ('accessed', ctypes.c_longlong),
+                    ('written', ctypes.c_longlong), ('changed', ctypes.c_longlong),
+                    ('attributes', w.DWORD)]
+
+    api.GetFileInformationByHandleEx.argtypes = [w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD]
+    api.GetFileInformationByHandleEx.restype = w.BOOL
+    api.GetFileType.argtypes = [w.HANDLE]
+    api.GetFileType.restype = w.DWORD
+    api.CloseHandle.argtypes = [w.HANDLE]
+    api.CloseHandle.restype = w.BOOL
+    handle = (msvcrt.get_osfhandle(fd) if fd is not None else
+              api.CreateFileW(str(path), 0x80, 7, None, 3, 0x02200000, None))
+    if handle == w.HANDLE(-1).value:
+        raise OSError('source_metadata_unavailable')
+    try:
+        info = Info()
+        if not api.GetFileInformationByHandle(handle, ctypes.byref(info)):
+            raise OSError('source_metadata_unavailable')
+        if api.GetFileType(handle) != 1 or info.attributes & (0x400 | 0x10):
+            raise JobBlocked('regular_non_reparse_file_required')
+        basic = BasicInfo()
+        if not api.GetFileInformationByHandleEx(handle, 0, ctypes.byref(basic), ctypes.sizeof(basic)):
+            raise OSError('source_metadata_unavailable')
+        return (basic.changed, info.volume, info.index_hi, info.index_lo, info.size_hi, info.size_lo,
+                info.written.dwHighDateTime, info.written.dwLowDateTime,
+                info.created.dwHighDateTime, info.created.dwLowDateTime)
+    finally:
+        if fd is None:
+            api.CloseHandle(handle)
+
+
+def _source_signature(*, fd=None, path=None):
+    if os.name == 'nt':
+        return _windows_signature(fd=fd, path=path)
+    value = os.fstat(fd) if fd is not None else path.lstat()
+    if not stat.S_ISREG(value.st_mode):
+        raise JobBlocked('regular_bounded_file_required')
+    return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+
+
 def _acquire(source, root, cancel, expected_sha256, expected_size):
     source, root = _safe(source), _safe(root)
     if not root.is_dir() or source.suffix.lower() != '.mp4':
@@ -85,14 +152,14 @@ def _acquire(source, root, cancel, expected_sha256, expected_size):
     before = source.lstat()
     if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= MAX_SOURCE_BYTES:
         raise JobBlocked('regular_bounded_file_required')
+    original = _source_signature(path=source)
     attempt = Path(tempfile.mkdtemp(prefix='guided-script-', dir=root))
     target = attempt / 'source.mp4'
     digest, size = hashlib.sha256(), 0
-    signature = lambda s: (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
     try:
-        fd = os.open(source, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+        fd = os.open(source, os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
         with os.fdopen(fd, 'rb') as src, target.open('xb') as dst:
-            if signature(os.fstat(src.fileno())) != signature(before):
+            if _source_signature(fd=src.fileno()) != original:
                 raise JobBlocked('source_changed')
             while True:
                 _check(cancel)
@@ -106,7 +173,8 @@ def _acquire(source, root, cancel, expected_sha256, expected_size):
                 dst.write(block)
             dst.flush()
             os.fsync(dst.fileno())
-            if signature(os.fstat(src.fileno())) != signature(before) or signature(source.lstat()) != signature(before):
+            _safe(root)
+            if _source_signature(fd=src.fileno()) != original or _source_signature(path=_safe(source)) != original:
                 raise JobBlocked('source_changed')
         sha = digest.hexdigest()
         if (expected_sha256 is not None and sha != expected_sha256) or (expected_size is not None and size != expected_size):
@@ -218,7 +286,15 @@ def run_local_extraction(source_path, projectroot, settings, cancel_event, *, ri
                     result['cache_keys'][kind] = session.cache_key(manifest['media_sha256'], **metadata)
             result.update(state='extracted', stage='completed')
     except JobBlocked as exc:
-        result.update(state='failed', reason=str(exc))
+        # Injected adapters can raise this class too; never expose their text.
+        reason = str(exc)
+        safe_reasons = {
+            'symlink_or_traversal', 'probe_output_limit', 'probe_failed',
+            'regular_non_reparse_file_required', 'regular_bounded_file_required',
+            'existing_root_and_local_mp4_required', 'source_changed', 'source_size_limit',
+            'unsupported_mp4_h264_required', 'unsupported_media_limits',
+            'rights_declaration_required_before_source_io', 'unsupported_extraction_kind'}
+        result.update(state='failed', reason=reason if reason in safe_reasons else 'local_job_blocked')
     except JobCancelled:
         result.update(state='cancelled', reason='engine_or_source_cancelled')
     except (TimeoutError, subprocess.TimeoutExpired):

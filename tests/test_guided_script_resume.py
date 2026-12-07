@@ -65,6 +65,15 @@ class RunnerTests(unittest.TestCase):
                 threading.Event(), acquisition=self.acquisition, rights=self.rights,
                 adapters={'transcript': adapter}, chunk_seconds=1, **kw)
 
+    def test_runner_probes_cache_backend_before_extraction(self):
+        adapter = FixtureAdapter()
+        with patch.object(r.cache, 'check_pinned_io', side_effect=NotImplementedError) as probe:
+            result = self.run_job(adapter)
+        probe.assert_called_once_with(self.cache)
+        self.assertEqual(result['state'], 'blocked')
+        self.assertEqual(result['reason'], 'pinned_cache_io_unsupported_on_platform')
+        self.assertEqual(adapter.calls, 0)
+
     def test_cancel_resume_and_invalidated_options(self):
         first = self.run_job(FixtureAdapter(cancel_at=2))
         self.assertEqual(first['state'], 'cancelled')
