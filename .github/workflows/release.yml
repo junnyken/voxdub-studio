@@ -195,6 +195,15 @@ jobs:
       # "không có đường lui âm thầm" của dự án. Nhưng để đừng phát hiện muộn
       # như vậy, có chốt tĩnh bắt ngay lúc chạy test:
       # `test_co_ghi_chu_phat_hanh_cho_phien_ban_dang_dung`.
+      - name: Giữ candidate Windows cho UAT (không GitHub Release)
+        if: success() && !startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-uat-candidate-${{ github.sha }}
+          path: VoxDub-Studio-*-win64.zip
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2

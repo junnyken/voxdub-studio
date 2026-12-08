@@ -49,6 +49,18 @@ def test_candidate_failure_reports_actual_exception():
     assert 'không ghi được result.json' not in str(error.value)
 
 
+def test_uat_candidate_is_retained_without_public_release():
+    source = (ROOT / '.github/workflows/release.yml').read_text()
+    block = source.split('- name: Giữ candidate Windows cho UAT', 1)[1].split('- name: Publish GitHub Release', 1)[0]
+    assert "success() && !startsWith(github.ref, 'refs/tags/v')" in block
+    assert 'windows-uat-candidate-${{ github.sha }}' in block
+    assert 'path: VoxDub-Studio-*-win64.zip' in block
+    assert 'if-no-files-found: error' in block
+    assert 'retention-days: 7' in block
+    publish = source.split('- name: Publish GitHub Release', 1)[1]
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+
+
 def test_native_page_is_reachable_without_sidebar_growth():
     from autodub_gui.app import PAGES, ROW_TEMPLATE_STUDIO
     entry, = [p for p in PAGES if p[0] == ROW_TEMPLATE_STUDIO]
