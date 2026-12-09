@@ -46,6 +46,40 @@ def wait_until(app, predicate, seconds, label):
     app.processEvents()
 
 
+def tab_to(app, target, limit=80):
+    """Use real Tab events; never substitute setFocus for keyboard reachability."""
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    for count in range(limit + 1):
+        focused = app.focusWidget()
+        if focused == target:
+            return count
+        require(focused is not None, 'Tab traversal lost focus')
+        QTest.keyClick(focused, Qt.Key_Tab)
+        app.processEvents()
+    raise RuntimeError('Keyboard target unreachable by Tab')
+
+
+def visible_target(app, scroll, target, *, full_control=True):
+    """Capture each actual control, not its containing Advanced group."""
+    scroll.ensureWidgetVisible(target, 0, 0)
+    app.processEvents()
+    # Spin boxes expose an editor focus proxy: Qt may reveal only its cursor.
+    # Also reveal the actual target bounds, including the step buttons.
+    content_rect = target.rect().translated(target.mapTo(scroll.widget(), target.rect().topLeft()))
+    scroll.ensureVisible(content_rect.right(), content_rect.bottom(), 1, 1)
+    scroll.ensureVisible(content_rect.left(), content_rect.top(), 1, 1)
+    app.processEvents()
+    viewport = scroll.viewport()
+    rect = target.rect().translated(target.mapTo(viewport, target.rect().topLeft()))
+    require(target.isVisible() and (viewport.rect().contains(rect) if full_control
+                                   else viewport.rect().contains(rect.center())),
+            f'Target control outside captured viewport: {rect.getRect()} / {viewport.rect().getRect()}')
+    return dict(rect=[rect.x(), rect.y(), rect.width(), rect.height()],
+                viewport=[viewport.width(), viewport.height()],
+                scroll=[scroll.horizontalScrollBar().value(), scroll.verticalScrollBar().value()])
+
+
 @contextmanager
 def chosen_file(dialog, method, path):
     """Only replace the OS file chooser, not lifecycle/player/render behavior."""
@@ -133,7 +167,7 @@ def exercise(output, report, diagnostic):
 
     try:
         stage('gallery')
-        panel.resize(1100, 850); panel.show(); idle()
+        panel.resize(*report.get('diagnostic_logical_size', [1100, 850])); panel.show(); idle()
         entries = ui.read_catalog(panel.catalog_root)
         require(len(entries) == 3 and all(m and not e for _, _, m, e in entries), 'Gallery not hash-ready')
         require(len(panel._cards) == 3, 'Gallery cards missing')
@@ -171,14 +205,22 @@ def exercise(output, report, diagnostic):
             panel.pick_wav()
         require(panel.wav and panel.wav['path'] == str(audio), 'WAV chooser binding failed')
         idle()
-        panel.stack.widget(1).ensureWidgetVisible(panel.wav_label, 20, 30)
-        app.processEvents()
-        viewport = panel.stack.widget(1).viewport()
-        require(viewport.rect().contains(panel.duration.mapTo(viewport, panel.duration.rect().center())),
-                'Advanced timing control outside captured viewport')
-        require(viewport.rect().contains(panel.wav_label.mapTo(viewport, panel.wav_label.rect().center())),
-                'Advanced WAV label outside captured viewport')
-        shot('advanced')
+        scroll = panel.stack.widget(1)
+        wav_button = next(b for b in panel.advanced.findChildren(QPushButton)
+                          if b.text() == ui.C.ACTIONS['wav'])
+        # Return to the toggle, then traverse actual keyboard focus order.
+        panel.advanced.setFocus(Qt.TabFocusReason); app.processEvents()
+        report['advanced_targets'] = targets = {}
+        for name, control in (('duration', panel.duration), ('trim', panel.trim), ('wav_button', wav_button)):
+            tabs = tab_to(app, control)
+            viewport = scroll.viewport()
+            require(viewport.rect().contains(control.mapTo(viewport, control.rect().center())),
+                    'Keyboard-focused control outside viewport')
+            targets[name] = dict(tabs=tabs, **visible_target(app, scroll, control))
+            shot('advanced-' + name)
+        targets['wav_label'] = visible_target(app, scroll, panel.wav_label, full_control=False)
+        shot('advanced-wav')
+        checks['advanced_keyboard_reachable_visible'] = True
         stage('render')
         panel.render_preview(); idle()
         require(panel._receipt is not None, 'Render failed: ' + panel.status.text())
@@ -287,11 +329,16 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--scale', choices=('1', '1.5', '2'), required=True)
     parser.add_argument('--diagnostic-offscreen', action='store_true')
+    parser.add_argument('--diagnostic-logical-size', type=int, nargs=2, metavar=('WIDTH', 'HEIGHT'))
     args = parser.parse_args(argv)
+    if args.diagnostic_logical_size and (not args.diagnostic_offscreen or min(args.diagnostic_logical_size) <= 0):
+        parser.error('--diagnostic-logical-size requires offscreen and positive dimensions')
     args.output.mkdir(parents=True, exist_ok=False)
     report = dict(status='running', scale=args.scale, platform=sys.platform, errors=[],
                   evidence_kind='offscreen-diagnostic' if args.diagnostic_offscreen else 'windows-source-automation',
                   human_uat_verified=False, packaged_gui_uat_verified=False, audio_listened=False)
+    if args.diagnostic_logical_size:
+        report['diagnostic_logical_size'] = args.diagnostic_logical_size
     started = time.monotonic()
     report['stage'] = 'initializing'
     (args.output / 'status.json').write_text(json.dumps(report, indent=2), encoding='utf-8')

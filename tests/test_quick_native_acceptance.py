@@ -112,3 +112,67 @@ def test_no_synthetic_playback_or_new_renderer():
     text = ENTRY.read_text()
     assert 'Explicit automated test action' in text
     assert 'exported.read_bytes() == Path(panel._binding).read_bytes()' in text
+
+
+@pytest.mark.parametrize('scale,width,height', [('2', 514, 375), ('1.5', 685, 499)])
+def test_small_viewport_real_keyboard_and_separate_targets(scale, width, height):
+    """Fresh bounded Qt process: Tab must work before capture scrolling."""
+    import os
+    import subprocess
+    import sys
+    code = f'''
+import importlib.util
+from pathlib import Path
+spec = importlib.util.spec_from_file_location('acceptance', {str(ENTRY)!r})
+h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QPushButton
+from autodub_gui import quick_template_panel as ui
+app = QApplication([]); p = ui.QuickTemplatePanel()
+try:
+    p.resize({width}, {height}); p.show()
+    h.wait_until(app, lambda: not p.is_running(), 15, 'catalog')
+    p.stack.setCurrentIndex(1); app.processEvents()
+    assert (p.width(), p.height()) == ({width}, {height})
+    p.advanced.setFocus(Qt.TabFocusReason); app.processEvents()
+    assert app.focusWidget() == p.advanced
+    QTest.keyClick(p.advanced, Qt.Key_Space); app.processEvents()
+    assert p.advanced.isChecked()
+    scroll = p.stack.widget(1); viewport = scroll.viewport()
+    wav = next(b for b in p.advanced.findChildren(QPushButton) if b.text() == ui.C.ACTIONS['wav'])
+    for target in (p.duration, p.trim, wav):
+        assert h.tab_to(app, target) > 0
+        assert viewport.rect().contains(target.mapTo(viewport, target.rect().center()))
+        if target in (p.duration, p.trim):
+            before = target.value()
+            QTest.keyClick(target, Qt.Key_Up); app.processEvents()
+            assert target.value() > before
+        evidence = h.visible_target(app, scroll, target)
+        assert evidence['viewport'][1] < 350
+    h.visible_target(app, scroll, p.wav_label, full_control=False)
+    # The old combined-capture assumption is invalid at these heights.
+    assert not viewport.rect().contains(p.duration.mapTo(viewport, p.duration.rect().center()))
+    scroll.verticalScrollBar().setValue(0); app.processEvents()
+    try:
+        # Visibility assertions must still fail for a target taller than viewport.
+        h.visible_target(app, scroll, p.advanced)
+    except RuntimeError as error:
+        assert 'outside captured viewport' in str(error)
+    else:
+        raise AssertionError('Clipped target accepted')
+finally:
+    p.shutdown(); p.close(); app.processEvents()
+'''
+    env = dict(os.environ, QT_QPA_PLATFORM='offscreen', QT_SCALE_FACTOR=scale,
+               QT_SCALE_FACTOR_ROUNDING_POLICY='PassThrough')
+    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, env=env,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_logical_size_override_is_diagnostic_only(tmp_path):
+    with pytest.raises(SystemExit):
+        harness.main(['--output', str(tmp_path / 'invalid'), '--scale', '2',
+                      '--diagnostic-logical-size', '514', '375'])
+    assert not (tmp_path / 'invalid').exists()
