@@ -61,7 +61,8 @@ def test_manual_readonly_nonpublishing_candidate():
 
 def test_frozen_smoke_has_real_flags_validation_and_tree_timeout():
     text = WORKFLOW.read_text(encoding='utf-8')
-    code = text.split('shell: python\n        run: |\n', 1)[1].split('\n      - name:', 1)[0]
+    smoke = text.split('      - name: Frozen QUICK smoke with owned process-tree deadline', 1)[1]
+    code = smoke.split('shell: python\n        run: |\n', 1)[1].split('\n      - name:', 1)[0]
     code = '\n'.join(line[10:] for line in code.splitlines())
     ast.parse(code)
     for contract in ("'--tu-kiem-quick-template'", "'--bang-chung'", 'evidence.exists()',
