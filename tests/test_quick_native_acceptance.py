@@ -131,7 +131,10 @@ from PySide6.QtWidgets import QApplication, QPushButton
 from autodub_gui import quick_template_panel as ui
 app = QApplication([]); p = ui.QuickTemplatePanel()
 try:
-    p.resize({width}, {height}); p.show()
+    # This is an explicit synthetic viewport regression, not native desktop
+    # sizing evidence. Fix its logical size so Windows offscreen screen geometry
+    # cannot silently clamp resize() during show(). Native harness is unchanged.
+    p.setFixedSize({width}, {height}); p.show()
     h.wait_until(app, lambda: not p.is_running(), 15, 'catalog')
     p.stack.setCurrentIndex(1); app.processEvents()
     assert (p.width(), p.height()) == ({width}, {height})
