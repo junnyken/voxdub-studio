@@ -20,7 +20,7 @@ from PySide6.QtCore import Qt, QThread, Signal, QUrl, QRectF, QSize, QPoint
 from PySide6.QtGui import QPixmap, QImage, QPainter, QColor, QPen, QIcon, QValidator
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QStackedWidget, QGridLayout, QListWidget, QListWidgetItem, QLineEdit, QCheckBox, QFormLayout,
-    QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QFileDialog, QScrollArea)
+    QComboBox, QSpinBox, QDoubleSpinBox, QGroupBox, QFileDialog, QScrollArea, QSizePolicy, QStyle)
 
 from autodub import quick_template as qt, quick_template_project as life
 from autodub.utils import bundled_file
@@ -30,12 +30,65 @@ from . import tokens as T, quick_template_copy as C
 KINDS = {'.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.mp4': 'video', '.wav': 'voice'}
 
 
+class WrappingLabel(QLabel):
+    """Long paths and words may wrap without imposing a horizontal minimum."""
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.setWordWrap(True)
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        hint.setWidth(0)
+        return hint
+
+
+class WrappingCheckBox(QCheckBox):
+    """Keep declarations readable when their text exceeds the available row."""
+    def __init__(self, text):
+        super().__init__()
+        self.setAccessibleName(text)
+        self.label = WrappingLabel(text, self)
+        self.label.setWordWrap(True)
+        self.label.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.label.setBuddy(self)
+        layout = QHBoxLayout(self)
+        inset = (self.style().pixelMetric(QStyle.PM_IndicatorWidth)
+                 + self.style().pixelMetric(QStyle.PM_CheckBoxLabelSpacing))
+        layout.setContentsMargins(inset, 0, 0, 0)
+        layout.addWidget(self.label)
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+
+    def text(self):
+        return self.label.text()
+
+    def minimumSizeHint(self):
+        return QSize(self.fontMetrics().horizontalAdvance('000000'), super().sizeHint().height())
+
+    def sizeHint(self):
+        return self.minimumSizeHint()
+
+    def hitButton(self, position):
+        return self.rect().contains(position)
+
+
 class SecondsSpinBox(QSpinBox):
     """Retain the integer-frame API; display/edit seconds at CFR30."""
     def __init__(self):
         super().__init__()
         self.setSuffix(' giây')
         self.setKeyboardTracking(False)
+
+    def sizeHint(self):
+        # QSpinBox estimates width from the integer range, although our text is
+        # fractional seconds. Keep a useful editor width independent of that
+        # range; the line editor scrolls longer values without losing precision.
+        hint = super().sizeHint()
+        hint.setWidth(self.fontMetrics().horizontalAdvance('0000.000000 giây')
+                      + hint.height() * 2)
+        return hint
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
 
     def textFromValue(self, frames):
         return f'{frames / 30:.6f}'.rstrip('0').rstrip('.') or '0'
@@ -289,9 +342,9 @@ class QuickTemplatePanel(QWidget):
             QPushButton:checked, QPushButton#quickPrimary {{background:{T.PRIMARY_DARK}; color:{T.TEXT_ON_ACCENT};}}
             QPushButton#quickPrimary:disabled {{background:{T.PRIMARY_DISABLED_BG}; color:{T.TEXT_SECONDARY};}}''')
         outer = QVBoxLayout(self)
-        title = QLabel(C.TITLE); title.setObjectName('quickTitle')
+        title = WrappingLabel(C.TITLE); title.setObjectName('quickTitle')
         outer.addWidget(title)
-        outer.addWidget(QLabel(C.STATUS))
+        outer.addWidget(WrappingLabel(C.STATUS))
         nav = QHBoxLayout()
         outer.addLayout(nav)
         self.stack = QStackedWidget()
@@ -309,16 +362,16 @@ class QuickTemplatePanel(QWidget):
         self.stack.currentChanged.connect(self._step_changed)
         self._step_changed(0)
         outer.addWidget(self.stack)
-        self.status = QLabel(C.EMPTY)
+        self.status = WrappingLabel(C.EMPTY)
         self.status.setWordWrap(True)
         outer.addWidget(self.status)
         self.gallery = QGridLayout()
         self.gallery.setSpacing(T.SP_4)
         self.page0.addLayout(self.gallery)
         self.page0.addStretch()
-        self.selected_label = QLabel()
+        self.selected_label = WrappingLabel()
         self.page1.addWidget(self.selected_label)
-        hint = QLabel(C.EMPTY); hint.setWordWrap(True)
+        hint = WrappingLabel(C.EMPTY); hint.setWordWrap(True)
         self.page1.addWidget(hint)
         self._button(C.ACTIONS['add'], self.pick_media, self.page1)
         self.files = MediaList()
@@ -335,14 +388,14 @@ class QuickTemplatePanel(QWidget):
         self._button(C.ACTIONS['down'], lambda: self.move(1), row)
         self._button(C.ACTIONS['remove'], self.remove_item, row)
         self._button(C.ACTIONS['replace'], self.replace_item, row)
-        self.scene_label = QLabel(C.IMAGE_EMPTY)
+        self.scene_label = WrappingLabel(C.IMAGE_EMPTY)
         self.page1.addWidget(self.scene_label)
         self.source_preview = SourceImagePreview()
         self.page1.addWidget(self.source_preview)
-        self.source_preview_note = QLabel(C.SOURCE_PREVIEW)
+        self.source_preview_note = WrappingLabel(C.SOURCE_PREVIEW)
         self.source_preview_note.setWordWrap(True)
         self.page1.addWidget(self.source_preview_note)
-        warning = QLabel(C.EMBEDDED_TEXT); warning.setWordWrap(True)
+        warning = WrappingLabel(C.EMBEDDED_TEXT); warning.setWordWrap(True)
         self.page1.addWidget(warning)
         form = QFormLayout()
         self.page1.addLayout(form)
@@ -352,15 +405,16 @@ class QuickTemplatePanel(QWidget):
         form.addRow('Lời kêu gọi (tùy chọn)', self.cta)
         self.headline.textChanged.connect(self.invalidate)
         self.cta.textChanged.connect(self.invalidate)
-        rights = QGroupBox('Khai báo cho tệp đang chọn · có thể dùng lại cho tệp mới')
+        rights = QGroupBox()
         rf = QFormLayout(rights)
+        rf.addRow(WrappingLabel('Khai báo cho tệp đang chọn · có thể dùng lại cho tệp mới'))
         self.source, self.owner, self.license = QLineEdit(), QLineEdit(), QLineEdit()
-        self.consent, self.ai_origin = QCheckBox(C.RIGHTS), QCheckBox('Tệp có nguồn gốc AI (chưa hỗ trợ)')
+        self.consent, self.ai_origin = WrappingCheckBox(C.RIGHTS), WrappingCheckBox('Tệp có nguồn gốc AI (chưa hỗ trợ)')
         for label, w in [('Nguồn', self.source), ('Chủ sở hữu', self.owner), ('Quyền sử dụng', self.license), ('', self.consent), ('', self.ai_origin)]:
             rf.addRow(label, w)
             (w.textChanged if isinstance(w, QLineEdit) else w.toggled).connect(self._declaration_changed)
         self.page1.addWidget(rights)
-        self.copy_consent = QCheckBox(C.COPY)
+        self.copy_consent = WrappingCheckBox(C.COPY)
         self.copy_consent.toggled.connect(self.invalidate)
         self.page1.addWidget(self.copy_consent)
         advanced = QGroupBox('Nâng cao · chỉnh tệp đang chọn')
@@ -369,6 +423,10 @@ class QuickTemplatePanel(QWidget):
         advanced_content = QWidget()
         advanced_layout.addWidget(advanced_content)
         af = QFormLayout(advanced_content)
+        # Reflow using Qt's current font/style metrics, not a screen breakpoint.
+        for responsive_form in (form, rf, af):
+            responsive_form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+            responsive_form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         advanced_content.setVisible(False)
         advanced.toggled.connect(advanced_content.setVisible)
         self.advanced = advanced
@@ -382,16 +440,22 @@ class QuickTemplatePanel(QWidget):
         for label, w in [(C.DURATION, self.duration), (C.TRIM, self.trim), ('Khung hình', self.fit), ('Tâm ngang (cover)', self.fx), ('Tâm dọc (cover)', self.fy)]:
             af.addRow(label, w)
             (w.currentIndexChanged if w is self.fit else w.valueChanged).connect(self._edit_changed)
-        self.timing_label = QLabel(); self.timing_label.setWordWrap(True)
+        self.timing_label = WrappingLabel(); self.timing_label.setWordWrap(True)
         af.addRow(self.timing_label)
         self._button(C.ACTIONS['wav'], self.pick_wav, af)
         self._button(C.ACTIONS['clear_wav'], self.clear_wav, af)
-        self.wav_label = QLabel('Không có WAV · âm thanh gốc tắt')
+        self.wav_label = WrappingLabel('Không có WAV · âm thanh gốc tắt')
         af.addRow(self.wav_label)
+        # Labels may later contain Unicode paths, validation or timing details.
+        # Their longest word must never set the scroll area's minimum width.
+        for label in self.stack.widget(1).widget().findChildren(QLabel):
+            label.setWordWrap(True)
+            label.setMinimumWidth(0)
+            label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.page1.addWidget(advanced)
         ai = QPushButton(C.ACTIONS['ai']); ai.setEnabled(False); ai.setToolTip(C.AI)
         self.page1.addWidget(ai)
-        explanation = QLabel(C.AI); explanation.setWordWrap(True); self.page1.addWidget(explanation)
+        explanation = WrappingLabel(C.AI); explanation.setWordWrap(True); self.page1.addWidget(explanation)
         self.render_button = self._button(C.ACTIONS['render'], self.render_preview, self.page1)
         self.render_button.setObjectName('quickPrimary')
         try:
@@ -411,7 +475,7 @@ class QuickTemplatePanel(QWidget):
             self.player.errorOccurred.connect(self._playback_error)
             self.page2.addWidget(self.video)
         except (ImportError, RuntimeError):
-            self.page2.addWidget(QLabel(C.PLAYER))
+            self.page2.addWidget(WrappingLabel(C.PLAYER))
         self.play_button = self._button(C.ACTIONS['play'], self.play, self.page2)
         self.play_button.setEnabled(False)
         self.review_button = self._button(C.ACTIONS['review'], self.review, self.page2)
@@ -479,16 +543,16 @@ class QuickTemplatePanel(QWidget):
             card.setMinimumWidth(T.CARD_MIN_W)
             layout = QVBoxLayout(card)
             if manifest:
-                poster = QLabel()
+                poster = WrappingLabel()
                 poster.setAlignment(Qt.AlignCenter)
                 poster.setPixmap(QPixmap(str(folder / 'thumbnail.png')).scaled(300, 320, Qt.KeepAspectRatio, Qt.SmoothTransformation))
                 layout.addWidget(poster)
-                details = QLabel(f"{C.PROFILES[profile][1]}\n{manifest['duration_s']:g} giây · {C.DEMO_AUDIO}\n{C.PENDING}")
+                details = WrappingLabel(f"{C.PROFILES[profile][1]}\n{manifest['duration_s']:g} giây · {C.DEMO_AUDIO}\n{C.PENDING}")
                 details.setWordWrap(True)
                 layout.addWidget(details)
                 self._button(C.ACTIONS['demo'], lambda checked=False, p=folder: self.play_demo(p), layout)
             else:
-                label = QLabel(error); label.setWordWrap(True); layout.addWidget(label)
+                label = WrappingLabel(error); label.setWordWrap(True); layout.addWidget(label)
             button = self._button(C.ACTIONS['use'], lambda checked=False, p=profile: self.select_profile(p), layout)
             button.setObjectName('quickPrimary')
             self._cards.append(card)

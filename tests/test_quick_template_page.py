@@ -378,3 +378,38 @@ def test_catalog_preference_requires_complete_family(tmp_path, monkeypatch):
     assert ui.preferred_catalog().name == 'candidates'
     # Catalog choice does not bypass read_catalog's real per-file hash checks.
     assert all(manifest is None for _, _, manifest, _ in ui.read_catalog(base / 'text-safe-v3'))
+
+
+@pytest.mark.parametrize('width,height', [(514, 375), (685, 499)])
+def test_responsive_controls_full_bounds_and_long_labels(panel, app, width, height):
+    import importlib.util
+    from PySide6.QtWidgets import QPushButton
+    spec = importlib.util.spec_from_file_location('layout_acceptance', ROOT / 'scripts/verify_quick_native_acceptance.py')
+    h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
+    panel.setFixedSize(width, height)
+    panel.show(); panel.stack.setCurrentIndex(1)
+    panel.advanced.setChecked(True)
+    panel.scene_label.setText('Đang chỉnh cảnh · ' + 'Ảnh_nguồn_Unicode_' * 80)
+    panel.wav_label.setText('Âm thanh · ' + 'đường_dẫn_' * 80)
+    # Height-for-width propagation takes multiple layout events after text edits.
+    for _ in range(10):
+        app.processEvents()
+    scroll = panel.stack.widget(1)
+    assert scroll.horizontalScrollBar().maximum() == 0
+    panel.advanced.setFocus(Qt.TabFocusReason); app.processEvents()
+    wav = next(b for b in panel.advanced.findChildren(QPushButton) if b.text() == ui.C.ACTIONS['wav'])
+    for target in (panel.duration, panel.trim, panel.fit, panel.fx, panel.fy, wav):
+        h.tab_to(app, target)
+        state = h.keyboard_diagnostics(app, target, scroll)
+        assert state['exact_focus'] and state['center_visible'], state
+        h.visible_target(app, scroll, target)
+        assert h.keyboard_diagnostics(app, target, scroll)['full_rect_visible']
+    for checkbox in (panel.consent, panel.copy_consent, panel.ai_origin):
+        assert checkbox.isVisible()
+        assert checkbox.label.wordWrap()
+        assert checkbox.label.height() >= checkbox.label.heightForWidth(checkbox.label.width())
+    # The visual hint must stay bounded even when accepted frame ranges grow.
+    old = panel.trim.sizeHint().width()
+    panel.trim.setRange(0, 2147483647)
+    assert panel.trim.sizeHint().width() == old
+    assert panel.trim.valueFromText(panel.trim.textFromValue(2147483647)) == 2147483647
