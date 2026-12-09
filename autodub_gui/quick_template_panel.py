@@ -775,9 +775,18 @@ class QuickTemplatePanel(QWidget):
         self._observed = 0; self._last_position = 0; self._frames = 0; self._started = time.monotonic()
         self.player.setPosition(0); self.player.play()
 
+    def _source_matches_binding(self):
+        if not self.player or not self._binding:
+            return False
+        source = self.player.source()
+        # Qt spells Windows local paths with '/', while str(Path) uses '\\'.
+        # Compare complete local URLs, preserving directory and filename identity.
+        expected = QUrl.fromLocalFile(Path(self._binding).absolute().as_posix())
+        return source.isLocalFile() and source == expected
+
     def _exact_playback(self):
         return bool(self.player and self._binding and self._receipt and not self._play_error
-                    and self.player.source().toLocalFile() == self._binding)
+                    and self._source_matches_binding())
 
     def _frame(self, frame):
         if frame.isValid() and self._exact_playback() and self._started is not None:

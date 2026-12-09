@@ -1,7 +1,7 @@
 """Native QT3 boundary tests. Offscreen playback is not human visual UAT."""
 import copy
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import threading
 import time
 
@@ -102,6 +102,55 @@ def test_errors_never_unlock_review(panel):
     assert not panel.review_button.isEnabled() and not panel.export_button.isEnabled()
 
 
+def test_windows_local_url_lexical_identity():
+    # Portable Qt URL check; actual Windows Path normalization is checked below.
+    binding = PureWindowsPath(r'C:\Users\runner\draft space#1\render.mp4')
+    source = QUrl('file:///C:/Users/runner/draft%20space%231/render.mp4')
+    assert source.toLocalFile() != str(binding)
+    assert source == QUrl.fromLocalFile(binding.as_posix())
+    assert source != QUrl.fromLocalFile('C:/Users/other/draft space#1/render.mp4')
+
+
+def test_playback_binding_requires_exact_local_url(panel, tmp_path):
+    binding = tmp_path / 'draft space#1' / 'render.mp4'
+    binding.parent.mkdir()
+    binding.write_bytes(b'fixture')
+    other = tmp_path / 'other' / binding.name
+    other.parent.mkdir()
+    other.write_bytes(binding.read_bytes())  # Same basename and bytes are insufficient.
+    panel._binding = str(binding)
+    panel._receipt = {'fixture': True}
+    panel.player.setSource(QUrl.fromLocalFile(binding.as_posix()))
+    assert panel._source_matches_binding() and panel._exact_playback()
+    panel._receipt = None
+    assert not panel._exact_playback()
+    panel._receipt = {'fixture': True}
+    panel._play_error = True
+    assert not panel._exact_playback()
+    panel._play_error = False
+    for source in (QUrl.fromLocalFile(other.as_posix()),
+                   QUrl.fromLocalFile(str(binding.with_name('wrong.mp4'))),
+                   QUrl('https://example.invalid/render.mp4'), QUrl(),
+                   QUrl.fromLocalFile(binding.as_posix() + '.extra')):
+        panel.player.setSource(source)
+        assert not panel._source_matches_binding()
+        assert not panel._exact_playback()
+    panel.invalidate()
+    assert not panel._exact_playback()
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Actual Windows Path normalization')
+def test_windows_playback_binding_slash_spellings(panel, tmp_path):
+    binding = tmp_path / 'draft space#1' / 'render.mp4'
+    panel._binding = str(binding)
+    panel._receipt = {'fixture': True}
+    assert '\\' in panel._binding
+    panel.player.setSource(QUrl.fromLocalFile(binding.as_posix()))
+    assert panel._source_matches_binding() and panel._exact_playback()
+    panel._binding = binding.as_posix()
+    assert panel._source_matches_binding() and panel._exact_playback()
+
+
 def test_real_render_play_review_export(panel, app, tmp_path, monkeypatch):
     from PIL import Image
     path = tmp_path / 'source.png'
@@ -128,7 +177,8 @@ def test_real_render_play_review_export(panel, app, tmp_path, monkeypatch):
             platform=app.platformName(), media_status=str(player.mediaStatus()),
             playback_state=str(player.playbackState()),
             source=player.source().toLocalFile(),
-            source_matches_binding=player.source().toLocalFile() == panel._binding,
+            binding=panel._binding,
+            source_matches_binding=panel._source_matches_binding(),
             position=player.position(), duration=player.duration(),
             player_error=str(player.error()), error_string=player.errorString(),
             video_output_attached=player.videoOutput() == panel.video,
