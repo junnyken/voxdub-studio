@@ -1,0 +1,36 @@
+{
+  "variant": "polished-v2",
+  "review_status": "pending-human-review",
+  "items": [
+    {
+      "profile": {
+        "id": "product-clean",
+        "sha256": "b576ca354066d8dc2916b5d1a4efce951922217be52db30c366302b6bf1aadf2"
+      },
+      "video": "product-clean/candidate.mp4",
+      "thumbnail": "product-clean/thumbnail.png",
+      "manifest": "product-clean/manifest.json",
+      "sha256": "6280d182c142c826a325fbb6c2abe5e058f75818aa53cf94ecf25eca25f8bd03"
+    },
+    {
+      "profile": {
+        "id": "service-rhythm",
+        "sha256": "0e0c2764b06fef9c9534e1768f21a1e484fac5f3bb05390689c67ea69cdc8269"
+      },
+      "video": "service-rhythm/candidate.mp4",
+      "thumbnail": "service-rhythm/thumbnail.png",
+      "manifest": "service-rhythm/manifest.json",
+      "sha256": "eb7a80296dab416ffb7bd928ed9d087aa9f69d1ab2dc6d1aecb5d9d6f55b02fd"
+    },
+    {
+      "profile": {
+        "id": "announcement-story",
+        "sha256": "735c5fcc896e4e2f134178046d4f473dbb173c86bf93d0162ec653a4533fe96b"
+      },
+      "video": "announcement-story/candidate.mp4",
+      "thumbnail": "announcement-story/thumbnail.png",
+      "manifest": "announcement-story/manifest.json",
+      "sha256": "4e73c449793ba12767b1f7baac2a1404f3ed0d0d2b55437a154b42bf0a0d549d"
+    }
+  ]
+}

@@ -173,6 +173,7 @@ async function build(opts = {}) {
   await app.register(require('./routes/config'), { prefix: '/v1/config' })
   await app.register(require('./routes/device'), { prefix: '/v1/device' })
   await app.register(require('./routes/ai'), { prefix: '/v1/ai' })
+  await app.register(require('./routes/quick-suggestions'), { prefix: '/v1/ai' })
   await app.register(require('./routes/holds'), { prefix: '/v1/holds' })
   await app.register(require('./routes/jobs'), { prefix: '/v1/jobs' })
   await app.register(require('./routes/billing'), { prefix: '/v1/billing' })

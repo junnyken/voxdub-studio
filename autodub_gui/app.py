@@ -8,6 +8,11 @@ from __future__ import annotations
 import os
 import sys
 
+# Offline packaged QUICK smoke must exit before GUI/config/model imports.
+if "--tu-kiem-quick-template" in sys.argv[1:]:
+    from autodub_gui.tu_kiem_quick_template import chay as _quick_smoke
+    raise SystemExit(_quick_smoke(sys.argv[1:]))
+
 from autodub_gui import _frozen
 
 _frozen.init()  # phải chạy trước mọi thứ khác: PATH, PLAYWRIGHT_BROWSERS_PATH, chdir

@@ -1,0 +1,89 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "enum": [
+        "voxdub.quick-profile.v1"
+      ]
+    },
+    "id": {
+      "enum": [
+        "product-clean",
+        "service-rhythm",
+        "announcement-story"
+      ]
+    },
+    "version": {
+      "enum": [
+        1
+      ]
+    },
+    "default_frames": {
+      "enum": [
+        90,
+        120,
+        150
+      ]
+    },
+    "fit": {
+      "enum": [
+        "contain"
+      ]
+    },
+    "overlap_frames": {
+      "enum": [
+        12
+      ]
+    },
+    "transition": {
+      "enum": [
+        "dissolve",
+        "slideleft",
+        "fade"
+      ]
+    },
+    "motion": {
+      "type": "object",
+      "properties": {
+        "effect": {
+          "enum": [
+            "ken-burns"
+          ]
+        },
+        "zoom": {
+          "enum": [
+            1.06
+          ]
+        },
+        "easing": {
+          "enum": [
+            "linear"
+          ]
+        },
+        "direction": {
+          "enum": [
+            "alternate"
+          ]
+        }
+      },
+      "required": [
+        "effect",
+        "zoom",
+        "easing",
+        "direction"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "id",
+    "version",
+    "default_frames",
+    "fit",
+    "overlap_frames",
+    "transition",
+    "motion"
+  ],
+  "additionalProperties": false
+}

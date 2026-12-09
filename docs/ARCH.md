@@ -2,6 +2,40 @@
 
 Status: Draft (sinh từ audit code 2026-08-10, cần chủ dự án review)
 
+## Quick Template Studio core — 08/12/2026
+
+Luồng additive local-only; native quick UI đã được nối vào Template Studio ngày
+08/12, chưa nghiệm thu packaged Windows/human UAT:
+
+`QuickTemplatePanel` nằm trong tab Tạo nhanh, giữ tab Studio truyền thống. QThread
+chạy import/hash/probe/render/save/load/export; close/shutdown chờ thao tác đồng bộ
+trước cleanup. Player dùng QtMultimedia/video sink; review chỉ được bật khi nhận
+frame/position/end cho đúng output hiện tại, không có lỗi phát; người dùng vẫn phải
+xác nhận. AI hiện disabled vì chưa có quote/cap/provider contract khả dụng.
+
+- `autodub/quick_template.py` compile closed quick project → plan v2 với ba trusted
+  profile đã pin hash; giữ nguyên compiler/schema/template v1.
+- `autodub/quick_template_media.py` copy/hash/probe/decode media thật theo budget.
+- `storyboard_renderer.render_template_plan(..., quick_project=...)` dispatch v2
+  sang `quick_template_renderer`; private input được inspect/recompile độc lập,
+  render motion/text/crop và WAV→AAC, kiểm decode/exact frames trước atomic publish.
+- `autodub/quick_template_project.py::QuickTemplateProject` sở hữu draft tạm;
+  `create/edit/save_as/load/render/mark_reviewed/export/cleanup`. Snapshot đóng
+  `voxdub.quick-snapshot.v1` lưu project/plan/hash và assets tương đối, không lưu
+  human approval. Reopen yêu cầu render/review lại; edit hợp lệ tăng revision và
+  hủy receipt/review. Receipt session gắn project/plan/output/tool/font evidence.
+- Export kiểm hash lại và xuất đúng bytes đã review, atomic no-clobber; không ghi đè
+  nguồn/đích có sẵn. Publication dùng filesystem hard link; filesystem không hỗ trợ
+  sẽ fail closed. API đồng bộ, chưa có Qt worker/cancel/shutdown integration.
+- `scripts/render_quick_template_demos.py` generate/verify ba candidate MP4 7.2s,
+  thumbnail, project/plan/source/rights/manifest dưới `templates/quick/demos/`.
+  `demo_ready` chỉ là sẵn sàng kỹ thuật; human review/listening còn pending.
+
+`mark_reviewed()` là ranh giới hành động xác nhận của caller/user, **không chứng minh**
+đã xem/nghe qua player. Native gallery/player đã có và được kiểm Linux Qt offscreen;
+packaged Windows và novice UAT chưa nghiệm thu. Không thêm HTTP endpoint, provider
+call hay production service.
+
 ## Stabilization desktop storyboard — 02/12/2026
 
 `StoryboardEditorPage` lưu snapshot đã validate bằng `save_json_atomic()` trước

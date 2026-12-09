@@ -139,7 +139,8 @@ def render_storyboard(storyboard_path: str, output_path: str, *, asset_root: str
 
 def render_template_plan(plan: dict[str, Any], output_path: str, *, asset_root: str,
                          ffmpeg_path: str = 'ffmpeg', ffprobe_path: str = 'ffprobe',
-                         total_timeout_s: float = 240, stage_timeout_s: float = 90) -> dict[str, Any]:
+                         total_timeout_s: float = 240, stage_timeout_s: float = 90,
+                         quick_project: dict | None = None) -> dict[str, Any]:
     """Additive v1 template handler using closed shared scene primitives.
 
     Adapter must compile/validate project first. This boundary independently checks
@@ -150,6 +151,13 @@ def render_template_plan(plan: dict[str, Any], output_path: str, *, asset_root: 
     import tempfile
     from fractions import Fraction
     from autodub import template_media as media
+
+    if plan.get('schema_version') == 'voxdub.template-plan.v2':
+        from autodub.quick_template_renderer import render_quick_plan
+        return render_quick_plan(plan, output_path, asset_root=asset_root,
+                                 project=quick_project, ffmpeg_path=ffmpeg_path,
+                                 ffprobe_path=ffprobe_path, total_timeout_s=total_timeout_s,
+                                 stage_timeout_s=stage_timeout_s)
 
     budget = media.Budget(total_timeout_s, stage_timeout_s)
     ffmpeg, ffprobe = media.tool_path(ffmpeg_path), media.tool_path(ffprobe_path)

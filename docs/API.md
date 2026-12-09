@@ -9,6 +9,32 @@ Tài liệu này sinh từ đọc trực tiếp `src/routes/*.js` (2026-08-10, s
 lại `src/models/` — xem `docs/TEST_LOG.md` mục V0). Sai lệch với code thật thì
 code luôn đúng — báo lại để cập nhật file này.
 
+## Quick Template suggestions — nền tảng local code, chưa rollout (08/12/2026)
+
+Hai route mới dùng `requireDevice`, giới hạn body 8 KiB/rate 20 mỗi phút, reject unknown
+fields. Mặc định tắt qua `ai.quick_suggestions.enabled`; giá đọc config admin
+`credit.cost.assist.quick_template_suggestions`, không có giá mặc định/env.
+
+- `POST /v1/ai/quick-suggestion-quotes`: body đóng
+  `{task,user_id,input_sha256,scope_sha256,kinds}`; task là
+  `quick_template_suggestions`, user_id là fingerprint thiết bị đang xác thực,
+  kinds là tập text/order/crop. Trả quote server lưu: quoteId, task, user_id,
+  hai hash, kinds, priceVox, maxChargeVox, expiresAt (epoch seconds, 5 phút).
+  Thiếu toggle/giá hợp lệ không tạo quote. Hash là cam kết của client, không phải
+  bằng chứng server đã xem/kiểm nội dung.
+- `POST /v1/ai/quick-suggestions`: cùng binding trên cộng quoteId và consent đóng
+  `{consentId,jobId,accepted:true,quote_sha256}`. Digest là SHA256 JSON compact
+  recursive sorted keys của toàn bộ public quote. Kiểm identity/expiry/giá/scope,
+  atomic consume và retry cùng job/consent; job khác xung đột.
+  **Hiện chỉ trả 503 QUICK_EXECUTION_UNAVAILABLE**, `usage_status:not_sent`,
+  `creditCharged:0` do không hề gọi provider/billing; không có gợi ý thành công giả.
+
+Trước rollout cần provision/verify indexes quoteId unique, fingerprint/jobId partial
+unique và purgeAt TTL; production chưa được chạy migration/index/config. Model mới
+chưa có trong danh sách explicit của scripts/create-indexes.js. TTL không thay kiểm
+expiry. Real provider, cap reservation/charge/reconciliation và Python/UI quote wiring
+chưa hoàn thiện; không bật chức năng trả phí chỉ vì route báo giá đã có.
+
 ## `/v1/config` (không cần token)
 
 ### `GET /v1/config/app`

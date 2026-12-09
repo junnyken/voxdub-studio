@@ -1,0 +1,15 @@
+{
+  "schema_version": "voxdub.quick-profile.v1",
+  "id": "announcement-story",
+  "version": 1,
+  "default_frames": 150,
+  "fit": "contain",
+  "overlap_frames": 12,
+  "motion": {
+    "effect": "ken-burns",
+    "zoom": 1.06,
+    "easing": "linear",
+    "direction": "alternate"
+  },
+  "transition": "fade"
+}

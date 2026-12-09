@@ -1,0 +1,58 @@
+{
+  "label": "Demo tự tạo — không phải kết quả khách hàng",
+  "assets": {
+    "first": {
+      "path": "sources/scene0.png",
+      "size": 128832,
+      "sha256": "1a599a72c2595969b06c396f09bd435f98283f66543a064e9c1121178a53f868",
+      "kind": "image",
+      "declaration": {
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition",
+        "owner": "VoxDub reference demo authors",
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "moving": {
+      "path": "sources/moving.mp4",
+      "size": 130984,
+      "sha256": "35b8b96ded3ed7e6ce9e2894f457daab0a88050b90ace79b90cf2c17cf17b863",
+      "kind": "video",
+      "declaration": {
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition",
+        "owner": "VoxDub reference demo authors",
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "last": {
+      "path": "sources/scene2.png",
+      "size": 128649,
+      "sha256": "8cdda469e9556e70529b388ea884ef774e28efe0ae4e125dce3f6fc1d374628a",
+      "kind": "image",
+      "declaration": {
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition",
+        "owner": "VoxDub reference demo authors",
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "motif": {
+      "path": "sources/motif.wav",
+      "size": 1036844,
+      "sha256": "7fd607276abdce922022b768e99f81a0bb16ed095a0d8c637333097dc3b1d63c",
+      "kind": "voice",
+      "declaration": {
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition",
+        "owner": "VoxDub reference demo authors",
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "consent": true,
+        "ai_origin": false
+      }
+    }
+  },
+  "scope": "Author declaration, not independent legal verification"
+}

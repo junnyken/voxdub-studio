@@ -1,0 +1,157 @@
+{
+  "assets": {
+    "first": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene0.png",
+      "sha256": "80630224e648f5af0dd1b12d85bba0960586a685249a4ed98f10002432decbe2",
+      "size": 74588
+    },
+    "last": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene2.png",
+      "sha256": "80630224e648f5af0dd1b12d85bba0960586a685249a4ed98f10002432decbe2",
+      "size": 74588
+    },
+    "motif": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "voice",
+      "path": "sources/motif.wav",
+      "sha256": "03b9b2c984e729833e860d1d07946de707135ef39dbd0b500e8e4a965735437b",
+      "size": 1440044
+    },
+    "moving": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "video",
+      "path": "sources/moving.mp4",
+      "sha256": "6d316df5eddb7c6f8df2fa3027983e64067700102fca292067e305e19d7fa053",
+      "size": 40925
+    }
+  },
+  "audio": {
+    "asset": "motif",
+    "audio_samples": 720000,
+    "bitrate": "128k",
+    "codec": "aac",
+    "mode": "wav",
+    "pad_silence": false,
+    "sample_rate": 48000,
+    "source_video_audio": "muted",
+    "trim": false
+  },
+  "brand": {
+    "color_id": "indigo",
+    "font_id": "system-segoe-ui-v1",
+    "snapshot_version": 1
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1920,
+    "width": 1080
+  },
+  "compiler_sha256": "9971f368e10b16c09e411e927c8a63b13fd079ca906ce03828ea51630f760e10",
+  "compiler_version": "voxdub.quick-compiler.v1",
+  "media_evidence": "45d7e98d64e4a991a4e5048532f5ad0e9762df280a5a4d0b4a08f87d1fcdd5f7",
+  "profile": {
+    "id": "announcement-story",
+    "sha256": "735c5fcc896e4e2f134178046d4f473dbb173c86bf93d0162ec653a4533fe96b",
+    "version": 1
+  },
+  "project_sha256": "8487682db72a1608744f4173313c75f02c602fe99eadd07fefba270b1b0b07ee",
+  "required_capabilities": [
+    "fade",
+    "image-loop",
+    "ken-burns",
+    "text",
+    "title-fade",
+    "video",
+    "wav-audio"
+  ],
+  "revision": 0,
+  "scenes": [
+    {
+      "duration_frames": 162,
+      "fit": "contain",
+      "media_asset": "first",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 162,
+      "source_in_frame": 0,
+      "start_frame": 0,
+      "text": {
+        "cta": "Ghé Hiên cuối tuần này",
+        "headline": "Hẹn nhau dưới mái hiên"
+      }
+    },
+    {
+      "duration_frames": 162,
+      "fit": "contain",
+      "media_asset": "moving",
+      "motion": {
+        "direction": "reverse",
+        "easing": "linear",
+        "effect": "none",
+        "zoom": 1
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 162,
+      "source_in_frame": 0,
+      "start_frame": 150,
+      "text": {
+        "cta": "Ghé Hiên cuối tuần này",
+        "headline": "Hẹn nhau dưới mái hiên"
+      }
+    },
+    {
+      "duration_frames": 150,
+      "fit": "contain",
+      "media_asset": "last",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 0,
+      "source_frames": 150,
+      "source_in_frame": 0,
+      "start_frame": 300,
+      "text": {
+        "cta": "Ghé Hiên cuối tuần này",
+        "headline": "Hẹn nhau dưới mái hiên"
+      }
+    }
+  ],
+  "schema_version": "voxdub.template-plan.v2",
+  "total_frames": 450
+}

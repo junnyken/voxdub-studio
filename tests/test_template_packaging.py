@@ -70,3 +70,16 @@ def test_native_page_is_reachable_without_sidebar_growth():
     assert 'page.template_studio_requested.connect' in source
     assert 'page = TemplateStudioPage(self.pages)' in source
     assert 'template_entry.clicked.connect(self.template_studio_requested.emit)' in home
+
+
+def test_quick_native_resources_and_imports():
+    source = (ROOT / 'autodub.spec').read_text()
+    assert '"templates", "quick"' in source
+    for name in ('quick_template', 'quick_template_project', 'quick_template_media', 'quick_template_renderer'):
+        assert f'"autodub.{name}"' in source
+    assert '"autodub_gui.quick_template_panel"' in source
+    assert '"PySide6.QtMultimediaWidgets"' in source
+    for path in ('schemas/quick-project.v1.json', 'schemas/quick-profile.v1.json',
+                 'schemas/template-plan.v2.json', 'templates/quick/product-clean.json',
+                 'templates/quick/demos/candidates/product-clean/candidate.mp4'):
+        assert (ROOT / path).is_file()

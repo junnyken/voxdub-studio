@@ -1,0 +1,154 @@
+{
+  "assets": {
+    "first": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "image",
+      "path": "sources/scene0.png",
+      "sha256": "3f0b316f5e6e20f4915bd39912e5e0e91451bdf75a2a8c07bb9879d3ad3ae641",
+      "size": 22053
+    },
+    "last": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "image",
+      "path": "sources/scene2.png",
+      "sha256": "de8cc48e4169c2a8e7a5dfe5da7820d6a83619866d5fb0ca1961977af1f5c77c",
+      "size": 22268
+    },
+    "motif": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "voice",
+      "path": "sources/motif.wav",
+      "sha256": "39e66c4d55916f1a940caa12d38a74d59d48aab1060a63bc4865d22064d20cb8",
+      "size": 576044
+    },
+    "moving": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "video",
+      "path": "sources/moving.mp4",
+      "sha256": "5fb9ff8fec07621992c3f104d6904b30e6732e926846cc19d2287ac96f6acd85",
+      "size": 19569
+    }
+  },
+  "audio": {
+    "asset": "motif",
+    "audio_samples": 288000,
+    "bitrate": "128k",
+    "codec": "aac",
+    "mode": "wav",
+    "pad_silence": true,
+    "sample_rate": 48000,
+    "source_video_audio": "muted",
+    "trim": false
+  },
+  "brand": {
+    "color_id": "indigo",
+    "font_id": "system-segoe-ui-v1",
+    "snapshot_version": 1
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1920,
+    "width": 1080
+  },
+  "compiler_sha256": "9971f368e10b16c09e411e927c8a63b13fd079ca906ce03828ea51630f760e10",
+  "compiler_version": "voxdub.quick-compiler.v1",
+  "media_evidence": "eccee442d9da61b04c9e3ed654440493c29c1bb714ddcc19b5b917c2b935c22a",
+  "profile": {
+    "id": "announcement-story",
+    "sha256": "735c5fcc896e4e2f134178046d4f473dbb173c86bf93d0162ec653a4533fe96b",
+    "version": 1
+  },
+  "project_sha256": "8939830cee8bad5c015d03efd12cfba46458c260e35ababfcd11784d4a25a03c",
+  "required_capabilities": [
+    "fade",
+    "image-loop",
+    "ken-burns",
+    "text",
+    "title-fade",
+    "video",
+    "wav-audio"
+  ],
+  "revision": 0,
+  "scenes": [
+    {
+      "duration_frames": 84,
+      "fit": "contain",
+      "media_asset": "first",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 84,
+      "source_in_frame": 0,
+      "start_frame": 0,
+      "text": {
+        "headline": "Một khởi đầu mới"
+      }
+    },
+    {
+      "duration_frames": 84,
+      "fit": "contain",
+      "media_asset": "moving",
+      "motion": {
+        "direction": "reverse",
+        "easing": "linear",
+        "effect": "none",
+        "zoom": 1
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 84,
+      "source_in_frame": 0,
+      "start_frame": 72,
+      "text": {
+        "headline": "Một khởi đầu mới"
+      }
+    },
+    {
+      "duration_frames": 72,
+      "fit": "contain",
+      "media_asset": "last",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 0,
+      "source_frames": 72,
+      "source_in_frame": 0,
+      "start_frame": 144,
+      "text": {
+        "headline": "Một khởi đầu mới"
+      }
+    }
+  ],
+  "schema_version": "voxdub.template-plan.v2",
+  "total_frames": 216
+}

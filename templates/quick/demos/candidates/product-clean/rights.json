@@ -1,0 +1,58 @@
+{
+  "label": "Demo tự tạo — không phải kết quả khách hàng",
+  "scope": "Self-generated fixtures only; declaration is not legal verification",
+  "assets": {
+    "first": {
+      "path": "sources/scene0.png",
+      "size": 20199,
+      "sha256": "214f8cbc589d28cfbbca9e723c93c68f41441d218cca98f867832036203e7240",
+      "kind": "image",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "moving": {
+      "path": "sources/moving.mp4",
+      "size": 19523,
+      "sha256": "42651e180d5831cb41ccb6f8372fe0e1d6e75889f2458c43b0a84e52cd5b2d78",
+      "kind": "video",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "last": {
+      "path": "sources/scene2.png",
+      "size": 20417,
+      "sha256": "11ebeb8bf7cf0f71fef7f757bb675e188ba2d80e9f74a6447c01a50801fce49b",
+      "kind": "image",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "motif": {
+      "path": "sources/motif.wav",
+      "size": 576044,
+      "sha256": "53877783c9f20b7fc7324e1ee23abd4cf1dac941b157209c64ceaa29921cfe1b",
+      "kind": "voice",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    }
+  }
+}

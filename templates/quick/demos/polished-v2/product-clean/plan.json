@@ -1,0 +1,146 @@
+{
+  "assets": {
+    "first": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene0.png",
+      "sha256": "8b50bb2f1f7ff156380680a8b92f82c5d6e9106b21c8186a979a0cf619b503b3",
+      "size": 99475
+    },
+    "last": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene2.png",
+      "sha256": "766d4f2d22a55253563959489a4bd0713b23edff463cd20c6da6e288f85d467f",
+      "size": 101623
+    },
+    "motif": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "voice",
+      "path": "sources/motif.wav",
+      "sha256": "46dab38462ddadcaa5d63b77f7be117a85aadfec6f3e3a9ddea322d5b498d127",
+      "size": 1036844
+    },
+    "moving": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "video",
+      "path": "sources/moving.mp4",
+      "sha256": "b5015cc4bfb9820e0ce1deec44414f88d4458440a8eb5d69757f3569990e78dd",
+      "size": 63554
+    }
+  },
+  "audio": {
+    "asset": "motif",
+    "audio_samples": 518400,
+    "bitrate": "128k",
+    "codec": "aac",
+    "mode": "wav",
+    "pad_silence": false,
+    "sample_rate": 48000,
+    "source_video_audio": "muted",
+    "trim": false
+  },
+  "brand": {
+    "color_id": "indigo",
+    "font_id": "system-segoe-ui-v1",
+    "snapshot_version": 1
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1920,
+    "width": 1080
+  },
+  "compiler_sha256": "9971f368e10b16c09e411e927c8a63b13fd079ca906ce03828ea51630f760e10",
+  "compiler_version": "voxdub.quick-compiler.v1",
+  "media_evidence": "fd8279df3f91b4d47865a1de6ac21bf55f42ab7ab7bf9df2440388f9929f3b5d",
+  "profile": {
+    "id": "product-clean",
+    "sha256": "b576ca354066d8dc2916b5d1a4efce951922217be52db30c366302b6bf1aadf2",
+    "version": 1
+  },
+  "project_sha256": "991f59f498ec5b9e381197fff46f3b1fd254e8c85f045226aa16057204c9ddaf",
+  "required_capabilities": [
+    "dissolve",
+    "image-loop",
+    "ken-burns",
+    "video",
+    "wav-audio"
+  ],
+  "revision": 0,
+  "scenes": [
+    {
+      "duration_frames": 120,
+      "fit": "contain",
+      "media_asset": "first",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 120,
+      "source_in_frame": 0,
+      "start_frame": 0,
+      "text": {}
+    },
+    {
+      "duration_frames": 120,
+      "fit": "contain",
+      "media_asset": "moving",
+      "motion": {
+        "direction": "reverse",
+        "easing": "linear",
+        "effect": "none",
+        "zoom": 1
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 120,
+      "source_in_frame": 0,
+      "start_frame": 108,
+      "text": {}
+    },
+    {
+      "duration_frames": 108,
+      "fit": "contain",
+      "media_asset": "last",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 0,
+      "source_frames": 108,
+      "source_in_frame": 0,
+      "start_frame": 216,
+      "text": {}
+    }
+  ],
+  "schema_version": "voxdub.template-plan.v2",
+  "total_frames": 324
+}
