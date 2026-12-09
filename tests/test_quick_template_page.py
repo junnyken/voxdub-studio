@@ -7,7 +7,7 @@ import time
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import pytest
-from PySide6.QtCore import Qt, QMimeData, QUrl
+from PySide6.QtCore import Qt, QMimeData, QUrl, qVersion
 from PySide6.QtGui import QDropEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -120,7 +120,22 @@ def test_real_render_play_review_export(panel, app, tmp_path, monkeypatch):
     while not panel.review_button.isEnabled() and time.monotonic() < deadline and not panel._play_error:
         app.processEvents(); time.sleep(.01)
     if not panel.review_button.isEnabled():
-        pytest.fail(f'Actual Qt playback did not unlock: frames={panel._frames}, observed={panel._observed}, error={panel._play_error}, status={panel.status.text()}')
+        import PySide6
+        player = panel.player
+        # Report only the local test fixture source, never an environment dump.
+        diagnostics = dict(
+            qt_version=qVersion(), pyside_version=PySide6.__version__,
+            platform=app.platformName(), media_status=str(player.mediaStatus()),
+            playback_state=str(player.playbackState()),
+            source=player.source().toLocalFile(),
+            source_matches_binding=player.source().toLocalFile() == panel._binding,
+            position=player.position(), duration=player.duration(),
+            player_error=str(player.error()), error_string=player.errorString(),
+            video_output_attached=player.videoOutput() == panel.video,
+            video_frame_valid=panel.video.videoSink().videoFrame().isValid(),
+            panel_visible=panel.isVisible(), video_visible=panel.video.isVisible(),
+        )
+        pytest.fail(f'Actual Qt playback did not unlock: frames={panel._frames}, observed={panel._observed}, error={panel._play_error}, status={panel.status.text()}, diagnostics={diagnostics!r}')
     panel.review(); drain(app, panel)
     assert panel.export_button.isEnabled()
     output = tmp_path / 'export.mp4'

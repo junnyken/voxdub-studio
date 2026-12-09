@@ -73,3 +73,19 @@ def test_frozen_smoke_has_real_flags_validation_and_tree_timeout():
                      "'smoke-status.json'", "'timed_out'", "'windows_uat_verified'", 'finally:'):
         assert contract in code
     assert 'shell=True' not in code
+
+
+def test_source_playback_uses_windows_platform_separate_from_packaged_smoke():
+    text = WORKFLOW.read_text(encoding='utf-8')
+    source = text.split('      - name: Focused source regression ', 1)[1].split('      - name:', 1)[0]
+    assert 'QT_QPA_PLATFORM: windows' in source
+    assert 'offscreen' not in source
+    assert 'tests/test_quick_template_page.py' in source
+    assert '--junitxml=ci-quick/source-junit.xml' in source
+    assert 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }' in source
+    pytest_args = source.split('python -m pytest ', 1)[1].split('2>&1', 1)[0]
+    assert not re.search(r'continue-on-error|--ignore|--deselect', source)
+    assert not re.search(r'(^|\s)-[km]\s', pytest_args)
+    smoke = text.split('      - name: Frozen QUICK smoke ', 1)[1].split('      - name:', 1)[0]
+    assert 'QT_QPA_PLATFORM' not in smoke
+    assert "'gui_playback_tested'" in smoke
