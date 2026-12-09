@@ -30,6 +30,14 @@ from . import tokens as T, quick_template_copy as C
 KINDS = {'.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.mp4': 'video', '.wav': 'voice'}
 
 
+class ViewportWidthScrollArea(QScrollArea):
+    """The edit page grows vertically; content cannot widen its viewport."""
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.widget() is not None:
+            self.widget().setFixedWidth(self.viewport().width())
+
+
 class WrappingLabel(QLabel):
     """Long paths and words may wrap without imposing a horizontal minimum."""
     def __init__(self, *args):
@@ -354,7 +362,7 @@ class QuickTemplatePanel(QWidget):
             self._nav.append(button)
             page = QWidget()
             layout = QVBoxLayout(page)
-            scroll = QScrollArea()
+            scroll = ViewportWidthScrollArea() if i == 1 else QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setWidget(page)
             self.stack.addWidget(scroll)
@@ -423,9 +431,11 @@ class QuickTemplatePanel(QWidget):
         advanced_content = QWidget()
         advanced_layout.addWidget(advanced_content)
         af = QFormLayout(advanced_content)
-        # Reflow using Qt's current font/style metrics, not a screen breakpoint.
+        # Stack labels above fields: WrapLongRows can retain two columns on
+        # Windows when field/label minimum hints make the page itself wider.
+        # No fixed pixel breakpoint or reduced font is needed for this form.
         for responsive_form in (form, rf, af):
-            responsive_form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+            responsive_form.setRowWrapPolicy(QFormLayout.WrapAllRows)
             responsive_form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         advanced_content.setVisible(False)
         advanced.toggled.connect(advanced_content.setVisible)

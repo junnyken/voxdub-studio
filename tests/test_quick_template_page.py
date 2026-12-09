@@ -413,3 +413,58 @@ def test_responsive_controls_full_bounds_and_long_labels(panel, app, width, heig
     panel.trim.setRange(0, 2147483647)
     assert panel.trim.sizeHint().width() == old
     assert panel.trim.valueFromText(panel.trim.textFromValue(2147483647)) == 2147483647
+
+
+@pytest.mark.parametrize('width,height', [(514, 375), (685, 499)])
+@pytest.mark.parametrize('style_name', ['Windows', 'Fusion'])
+def test_large_font_stacked_form_keyboard_bounds(panel, app, width, height, style_name):
+    """Stress native style metrics locally; actual Windows still needs CI."""
+    from PySide6.QtCore import QRect
+    from PySide6.QtWidgets import QStyleFactory, QPushButton, QFormLayout
+    style = QStyleFactory.create(style_name)
+    if style is None:
+        pytest.skip(f'Qt style {style_name} unavailable')
+    # Keep the style alive until this panel is destroyed by its fixture.
+    style.setParent(panel)
+    panel.setStyle(style)
+    panel.setStyleSheet(panel.styleSheet() + '\nQWidget {font-size: 20px;}')
+    panel.setFixedSize(width, height)
+    panel.stack.setCurrentIndex(1)
+    panel.advanced.setChecked(True)
+    panel.fit.setCurrentText('cover')
+    panel.scene_label.setText('Ảnh_' * 300)
+    panel.wav_label.setText('WAV_' * 300)
+    panel.show()
+    for _ in range(12):
+        app.processEvents()
+    scroll = panel.stack.widget(1)
+    viewport = scroll.viewport()
+    assert panel.duration.fontMetrics().height() >= 20
+    assert scroll.widget().width() == viewport.width()
+    assert scroll.horizontalScrollBar().maximum() == 0
+    for form in scroll.widget().findChildren(QFormLayout):
+        assert form.rowWrapPolicy() == QFormLayout.WrapAllRows
+    wav = next(b for b in panel.advanced.findChildren(QPushButton)
+               if b.text() == ui.C.ACTIONS['wav'])
+    targets = (panel.headline, panel.cta, panel.source, panel.owner, panel.license,
+               panel.consent, panel.ai_origin, panel.copy_consent, panel.advanced,
+               panel.duration, panel.trim, panel.fit, panel.fx, panel.fy, wav)
+    panel.files.setFocus(Qt.TabFocusReason)
+    app.processEvents()
+    for target in targets:
+        for _ in range(80):
+            QTest.keyClick(app.focusWidget(), Qt.Key_Tab)
+            app.processEvents()
+            if app.focusWidget() == target:
+                break
+        assert app.focusWidget() == target, target
+        # The expandable group is taller than the viewport by design; check
+        # every actual field/declaration without capture-side scrolling.
+        if target is not panel.advanced:
+            bounds = QRect(target.mapTo(viewport, target.rect().topLeft()), target.size())
+            assert viewport.rect().contains(bounds), (target, bounds, viewport.rect())
+        assert scroll.horizontalScrollBar().maximum() == 0
+    for checkbox in (panel.consent, panel.ai_origin, panel.copy_consent):
+        assert checkbox.label.height() >= checkbox.label.heightForWidth(checkbox.label.width())
+    assert panel.duration.maximum() == 1800
+    assert panel.trim.maximum() == 100000000
