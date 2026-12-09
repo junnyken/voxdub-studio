@@ -50,7 +50,7 @@ def test_manual_readonly_nonpublishing_candidate():
     assert 'cache: pip' in text
     assert not re.search(r'secrets\.|gh release|git push|softprops/|setup_vieneu|snapshot_download', text)
     assert 'python -m PyInstaller --noconfirm --clean autodub.spec' in text
-    assert 'Copy-Item (Get-Command ffprobe).Source dist/VoxDub/ffprobe.exe' in text
+    assert not re.search(r'Copy-Item[^\n]*Get-Command', text)
     for name in re.findall(r'tests/(test_\w+\.py)', text):
         assert (ROOT / 'tests' / name).is_file()
     assert 'pytest -q tests/' in text and 'pytest tests/ -q' not in text
@@ -89,3 +89,27 @@ def test_source_playback_uses_windows_platform_separate_from_packaged_smoke():
     smoke = text.split('      - name: Frozen QUICK smoke ', 1)[1].split('      - name:', 1)[0]
     assert 'QT_QPA_PLATFORM' not in smoke
     assert "'gui_playback_tested'" in smoke
+
+
+def test_packaged_tools_validate_installed_sources_and_isolated_copies():
+    text = WORKFLOW.read_text(encoding='utf-8')
+    build = text.split('      - name: Build actual offline candidate', 1)[1].split('      - name:', 1)[0]
+    for contract in (
+        '$env:ChocolateyInstall', "'lib/ffmpeg/tools'", "'ffmpeg/bin'",
+        '$candidates.Count -ne 1', 'Sort-Object FullName -Unique',
+        '-Filter ffmpeg.exe -File -Recurse', "'ffprobe.exe'",
+        '$info.FileName = $binary', "$info.ArgumentList.Add('-version')",
+        '$info.WorkingDirectory = $workingDirectory',
+        "$info.Environment['PATH'] = Join-Path $env:SystemRoot 'System32'",
+        '$process.WaitForExit(15000)', '$process.Kill($true)',
+        '$process.WaitForExit(5000)', 'Task]::WaitAll', '$process.ExitCode -ne 0',
+        '$output -notmatch', '$env:RUNNER_TEMP', "-Filter '*.dll' -File",
+        '-ErrorAction Stop', '$process.Dispose()',
+    ):
+        assert contract in build
+    source = 'Test-ToolVersion (Join-Path $sourceDir'
+    copied = 'Test-ToolVersion (Join-Path $destination'
+    assert build.index(source) < build.index('Copy-Item -LiteralPath') < build.index(copied)
+    assert build.count("foreach ($tool in @('ffmpeg', 'ffprobe'))") == 3
+    assert '$isolatedCwd "ci-quick/$tool-copied-version.log"' in build
+    assert not re.search(r'Get-Command|Remove-Item|Invoke-WebRequest|DownloadFile|Length\s*[<>]', build)
