@@ -1,5 +1,25 @@
 # TEST_LOG.md — VoxDub Studio
 
+## Windows candidate actual PASS — 09/12/2026
+
+- Run48249844578, commit1b5a457, branch stabilize/voidmix-20261202: all workflow
+  steps succeeded. Main downloaded and read actual artifact evidence, not status only.
+- Native Windows source JUnit:151 collected, **150passed/1skipped/0fail/0error**,
+  149.387s. Actual Qt playback/review/export source test passed; remaining skip is
+  explicit source runtime smoke opt-in, separately covered by frozen smoke below.
+- Actual PyInstaller onedir VoxDub.exe built; real relocated FFmpeg/ffprobe version
+  checks passed (Chocolatey shim packaging corrected). Frozen smoke result:
+  ok=true/stage=complete/frozen=true/platform=win32/exit0,23.359s; all3 quick profiles
+  each render/decode12frames with audible decoded peak2050 and resource/font/tool
+  evidence. Unreviewed/stale exports remain blocked; no human review fabricated.
+- Candidate artifact16257957864:182759610bytes; evidence artifact16258052793.
+  Actions retains7days. Run URL https://github.com/junnyken/voxdub-studio/actions/runs/48249844578 .
+- Scope: nonpublishing offline QUICK candidate, not full installer/release acceptance.
+  Human visual/listening, DPI/upgrade/manual native GUI and novice UAT remain open;
+  frozen result explicitly has human_review/listening/gui_playback/UAT false.
+- No app merge to main, tag, GitHub Release or production deploy. Only workflow main
+  registration previously approved; app code stays on candidate branch.
+
 ## Actual Windows CI iterations — 09/12/2026
 
 - Candidate31e6941 pushed to stabilize/voidmix-20261202. User explicitly approved
