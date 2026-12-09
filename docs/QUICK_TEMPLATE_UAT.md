@@ -7,12 +7,12 @@ Kế hoạch và tiêu chí gốc: [PLAN_QUICK_TEMPLATE_STUDIO.md](PLAN_QUICK_TE
 
 ## Điều kiện bắt đầu
 
-- Candidate commit/build: **chưa có**.
-- Ba video tham chiếu chuyển động/âm thanh: **chưa nghiệm thu**.
-- Native quick UI, Windows playback và bản đóng gói: **chưa nghiệm thu**.
-  Linux Qt đã chạy luồng render/play/review/export; đây không phải Windows UAT.
-  Kiểm môi trường 08/12: không có wine/wine64/pwsh/gh; chưa có lượt Windows candidate.
-  Không được đổi trạng thái gate thành đạt từ kết quả Linux.
+- Candidate đã có: commit **1b5a457**, [Windows run 48249844578](https://github.com/junnyken/voxdub-studio/actions/runs/48249844578), artifact **16257957864** (7 ngày lưu).
+- Ba video tham chiếu đã tạo và kiểm kỹ thuật; **thẩm mỹ/nghe bởi người thật chưa nghiệm thu**.
+- Source Windows **150 passed / 1 skipped**, build exe và frozen smoke đủ ba profile
+  đã đạt; main đã đọc result.json. Native Qt source playback test đạt, nhưng GUI
+  tương tác, DPI, thiết bị audio và nâng cấp thủ công **chưa nghiệm thu**.
+  Kết quả tự động Windows không được đổi thành human UAT đạt.
 - Trước Windows UAT: kiểm bản clean + upgrade, mở đủ ba demo và media nhập riêng;
   DPI 100/150/200%, đường dẫn tiếng Việt, phát/nghe WAV thật, save/reopen, sửa crop/
   thời lượng rồi xác nhận export cũ bị chặn, đóng khi worker chạy, giữ nguyên nguồn.

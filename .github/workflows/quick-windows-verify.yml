@@ -82,8 +82,69 @@ jobs:
           # Source playback remains separate from frozen smoke and human UAT.
           QT_QPA_PLATFORM: windows
         run: |
-          python -m pytest -q tests/test_quick_template.py tests/test_quick_renderer.py tests/test_quick_template_project.py tests/test_quick_template_page.py tests/test_quick_packaged_smoke.py tests/test_quick_frozen_identity.py tests/test_template_packaging.py tests/test_quick_windows_workflow.py --junitxml=ci-quick/source-junit.xml 2>&1 | Tee-Object ci-quick/source-tests.log
+          python -m pytest -q tests/test_quick_template.py tests/test_quick_renderer.py tests/test_quick_template_project.py tests/test_quick_template_page.py tests/test_quick_packaged_smoke.py tests/test_quick_frozen_identity.py tests/test_template_packaging.py tests/test_quick_windows_workflow.py tests/test_quick_native_acceptance.py --junitxml=ci-quick/source-junit.xml 2>&1 | Tee-Object ci-quick/source-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Native source automated acceptance at three DPI scales (not human UAT)
+        timeout-minutes: 11
+        shell: python
+        run: |
+          import json, os, pathlib, subprocess, sys, time
+          root = pathlib.Path('ci-quick/native-acceptance')
+          root.mkdir(exist_ok=False)
+          failed = False
+          for scale in ('1', '1.5', '2'):
+              output = root / ('dpi-' + scale)
+              status = dict(scale=scale, status='starting', timed_out=False,
+                            human_uat_verified=False, packaged_gui_uat_verified=False)
+              started = time.monotonic()
+              env = os.environ.copy()
+              env.update(QT_QPA_PLATFORM='windows', QT_SCALE_FACTOR=scale,
+                         QT_SCALE_FACTOR_ROUNDING_POLICY='PassThrough')
+              proc = None
+              try:
+                  with (root / ('dpi-' + scale + '.log')).open('x', encoding='utf-8') as log:
+                      proc = subprocess.Popen([sys.executable, 'scripts/verify_quick_native_acceptance.py',
+                                               '--scale', scale, '--output', str(output)],
+                                              env=env, stdout=log, stderr=subprocess.STDOUT)
+                      try:
+                          status['exit_code'] = proc.wait(timeout=180)
+                      except subprocess.TimeoutExpired:
+                          status.update(status='timed-out', timed_out=True)
+                          subprocess.run(['taskkill.exe', '/PID', str(proc.pid), '/T', '/F'],
+                                         stdout=log, stderr=subprocess.STDOUT, timeout=15, check=True)
+                          proc.wait(timeout=5)
+                          raise TimeoutError('Owned Windows process tree exceeded 180 seconds')
+                  evidence = json.loads((output / 'status.json').read_text(encoding='utf-8'))
+                  assert status['exit_code'] == 0 and evidence['status'] == 'passed'
+                  assert evidence['platform'] == 'win32' and evidence['qt_platform'] == 'windows'
+                  assert evidence['scale'] == scale and len(evidence['screenshots']) == 4
+                  assert evidence['checks'] and all(evidence['checks'].values())
+                  assert evidence['human_uat_verified'] is False
+                  assert evidence['packaged_gui_uat_verified'] is False
+                  status['status'] = 'passed'
+              except Exception as exc:
+                  failed = True
+                  if not status['timed_out']:
+                      status['status'] = 'failed'
+                  status['error'] = repr(exc)
+              finally:
+                  cleanup_error = None
+                  if proc is not None and proc.poll() is None:
+                      try:
+                          subprocess.run(['taskkill.exe', '/PID', str(proc.pid), '/T', '/F'],
+                                         capture_output=True, timeout=15, check=True)
+                          proc.wait(timeout=5)
+                      except Exception as exc:
+                          cleanup_error = exc
+                          status.update(status='cleanup-failed', error=repr(exc))
+                  status['elapsed_seconds'] = round(time.monotonic() - started, 3)
+                  (root / ('dpi-' + scale + '-process.json')).write_text(
+                      json.dumps(status, indent=2), encoding='utf-8')
+                  if cleanup_error is not None:
+                      raise RuntimeError('Cannot confirm owned process tree stopped; refusing next DPI') from cleanup_error
+          if failed:
+              raise SystemExit(1)
 
       - name: Build actual offline candidate from existing spec
         timeout-minutes: 12

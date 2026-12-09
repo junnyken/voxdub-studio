@@ -113,3 +113,21 @@ def test_packaged_tools_validate_installed_sources_and_isolated_copies():
     assert build.count("foreach ($tool in @('ffmpeg', 'ffprobe'))") == 3
     assert '$isolatedCwd "ci-quick/$tool-copied-version.log"' in build
     assert not re.search(r'Get-Command|Remove-Item|Invoke-WebRequest|DownloadFile|Length\s*[<>]', build)
+
+
+def test_native_acceptance_sequential_dpi_owned_tree_deadline():
+    text = WORKFLOW.read_text(encoding='utf-8')
+    step = text.split('      - name: Native source automated acceptance ', 1)[1].split('\n      - name:', 1)[0]
+    code = step.split('run: |\n', 1)[1]
+    code = '\n'.join(line[10:] for line in code.splitlines())
+    ast.parse(code)
+    for contract in ("for scale in ('1', '1.5', '2'):", "QT_QPA_PLATFORM='windows'",
+                     'proc.wait(timeout=180)', "'taskkill.exe'", "'/T', '/F'", 'timeout=15',
+                     'proc.wait(timeout=5)', 'finally:', "'-process.json'", "'timed-out'",
+                     "evidence['status'] == 'passed'", "evidence['qt_platform'] == 'windows'",
+                     "evidence['human_uat_verified'] is False", "evidence['packaged_gui_uat_verified'] is False"):
+        assert contract in code
+    assert '--diagnostic-offscreen' not in code and 'shell=True' not in code
+    assert 'ThreadPool' not in code and 'continue-on-error' not in step
+    upload = text.split('      - name: Upload logs and evidence including failures', 1)[1]
+    assert 'if: always()' in upload and 'ci-quick/**' in upload
