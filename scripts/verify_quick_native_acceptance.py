@@ -46,18 +46,77 @@ def wait_until(app, predicate, seconds, label):
     app.processEvents()
 
 
+def keyboard_diagnostics(app, target, scroll=None):
+    """Read-only failure evidence; never focus, activate, or scroll the UI."""
+    from PySide6.QtWidgets import QScrollArea, QAbstractSpinBox
+
+    def identity(widget):
+        if widget is None:
+            return None
+        return dict(class_name=widget.metaObject().className(),
+                    object_name=widget.objectName())
+
+    if scroll is None:
+        ancestor = target.parentWidget()
+        while ancestor is not None:
+            if isinstance(ancestor, QScrollArea):
+                scroll = ancestor
+                break
+            ancestor = ancestor.parentWidget()
+    focused = app.focusWidget()
+    proxy = target.focusProxy()
+    window = target.window()
+    handle = window.windowHandle()
+    state = dict(platform=app.platformName(), target=identity(target),
+                 focus=identity(focused), focus_proxy=identity(proxy),
+                 exact_focus=focused == target,
+                 proxy_focus=proxy is not None and focused == proxy,
+                 descendant_focus=focused is not None and target.isAncestorOf(focused),
+                 target_visible=target.isVisible(), target_enabled=target.isEnabled(),
+                 target_has_focus=target.hasFocus(), focus_policy=int(target.focusPolicy()),
+                 target_rect=list(target.rect().getRect()),
+                 window_rect=list(window.rect().getRect()),
+                 window_active=window.isActiveWindow(),
+                 active_window=identity(app.activeWindow()),
+                 focus_window_active=bool(app.focusWindow() and app.focusWindow().isActive()),
+                 window_exposed=handle.isExposed() if handle else None)
+    if isinstance(target, QAbstractSpinBox):
+        editor = target.lineEdit()
+        state['spin_editor'] = dict(identity=identity(editor), focused=focused == editor,
+                                    has_focus=editor.hasFocus(),
+                                    rect_in_target=list(editor.geometry().getRect()))
+    if scroll is not None:
+        viewport = scroll.viewport()
+        rect = target.rect().translated(target.mapTo(viewport, target.rect().topLeft()))
+        def bar_state(bar):
+            return dict(value=bar.value(), minimum=bar.minimum(), maximum=bar.maximum(),
+                        page_step=bar.pageStep())
+        state.update(target_in_viewport=list(rect.getRect()),
+                     viewport=list(viewport.rect().getRect()),
+                     center_visible=viewport.rect().contains(rect.center()),
+                     full_rect_visible=viewport.rect().contains(rect),
+                     oversized=rect.width() > viewport.width() or rect.height() > viewport.height(),
+                     horizontal_scroll=bar_state(scroll.horizontalScrollBar()),
+                     vertical_scroll=bar_state(scroll.verticalScrollBar()))
+    return state
+
+
 def tab_to(app, target, limit=80):
     """Use real Tab events; never substitute setFocus for keyboard reachability."""
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest
+    history = []
     for count in range(limit + 1):
         focused = app.focusWidget()
         if focused == target:
             return count
-        require(focused is not None, 'Tab traversal lost focus')
+        history.append(keyboard_diagnostics(app, target)['focus'])
+        require(focused is not None, 'Tab traversal lost focus: ' +
+                json.dumps(keyboard_diagnostics(app, target)))
         QTest.keyClick(focused, Qt.Key_Tab)
         app.processEvents()
-    raise RuntimeError('Keyboard target unreachable by Tab')
+    raise RuntimeError('Keyboard target unreachable by Tab: ' + json.dumps(dict(
+        tabs=limit, recent_focus=history[-12:], state=keyboard_diagnostics(app, target))))
 
 
 def visible_target(app, scroll, target, *, full_control=True):
@@ -74,7 +133,8 @@ def visible_target(app, scroll, target, *, full_control=True):
     rect = target.rect().translated(target.mapTo(viewport, target.rect().topLeft()))
     require(target.isVisible() and (viewport.rect().contains(rect) if full_control
                                    else viewport.rect().contains(rect.center())),
-            f'Target control outside captured viewport: {rect.getRect()} / {viewport.rect().getRect()}')
+            'Target control outside captured viewport: ' +
+            json.dumps(keyboard_diagnostics(app, target, scroll)))
     return dict(rect=[rect.x(), rect.y(), rect.width(), rect.height()],
                 viewport=[viewport.width(), viewport.height()],
                 scroll=[scroll.horizontalScrollBar().value(), scroll.verticalScrollBar().value()])
@@ -215,7 +275,8 @@ def exercise(output, report, diagnostic):
             tabs = tab_to(app, control)
             viewport = scroll.viewport()
             require(viewport.rect().contains(control.mapTo(viewport, control.rect().center())),
-                    'Keyboard-focused control outside viewport')
+                    'Keyboard-focused control outside viewport: ' +
+                    json.dumps(dict(tabs=tabs, state=keyboard_diagnostics(app, control, scroll))))
             targets[name] = dict(tabs=tabs, **visible_target(app, scroll, control))
             shot('advanced-' + name)
         targets['wav_label'] = visible_target(app, scroll, panel.wav_label, full_control=False)

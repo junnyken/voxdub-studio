@@ -137,22 +137,25 @@ try:
     p.setFixedSize({width}, {height}); p.show()
     h.wait_until(app, lambda: not p.is_running(), 15, 'catalog')
     p.stack.setCurrentIndex(1); app.processEvents()
-    assert (p.width(), p.height()) == ({width}, {height})
+    assert (p.width(), p.height()) == ({width}, {height}), h.keyboard_diagnostics(app, p.advanced)
     p.advanced.setFocus(Qt.TabFocusReason); app.processEvents()
-    assert app.focusWidget() == p.advanced
+    assert app.focusWidget() == p.advanced, h.keyboard_diagnostics(app, p.advanced)
     QTest.keyClick(p.advanced, Qt.Key_Space); app.processEvents()
-    assert p.advanced.isChecked()
+    assert p.advanced.isChecked(), h.keyboard_diagnostics(app, p.advanced)
     scroll = p.stack.widget(1); viewport = scroll.viewport()
     wav = next(b for b in p.advanced.findChildren(QPushButton) if b.text() == ui.C.ACTIONS['wav'])
-    for target in (p.duration, p.trim, wav):
-        assert h.tab_to(app, target) > 0
-        assert viewport.rect().contains(target.mapTo(viewport, target.rect().center()))
+    for target_name, target in (("duration", p.duration), ("trim", p.trim), ("wav_button", wav)):
+        before_tab = h.keyboard_diagnostics(app, target, scroll)
+        tabs = h.tab_to(app, target)
+        context = dict(target_name=target_name, tabs=tabs, before_tab=before_tab, after_tab=h.keyboard_diagnostics(app, target, scroll))
+        assert tabs > 0, context
+        assert viewport.rect().contains(target.mapTo(viewport, target.rect().center())), context
         if target in (p.duration, p.trim):
             before = target.value()
             QTest.keyClick(target, Qt.Key_Up); app.processEvents()
-            assert target.value() > before
+            assert target.value() > before, dict(before=before, after=target.value(), keyboard=context)
         evidence = h.visible_target(app, scroll, target)
-        assert evidence['viewport'][1] < 350
+        assert evidence['viewport'][1] < 350, evidence
     h.visible_target(app, scroll, p.wav_label, full_control=False)
     # The old combined-capture assumption is invalid at these heights.
     assert not viewport.rect().contains(p.duration.mapTo(viewport, p.duration.rect().center()))
@@ -161,7 +164,12 @@ try:
         # Visibility assertions must still fail for a target taller than viewport.
         h.visible_target(app, scroll, p.advanced)
     except RuntimeError as error:
-        assert 'outside captured viewport' in str(error)
+        assert 'outside captured viewport' in str(error), str(error)
+        import json
+        rejected = json.loads(str(error).split('outside captured viewport: ', 1)[1])
+        assert rejected['oversized'] and not rejected['full_rect_visible'], rejected
+        assert rejected['target']['class_name'] == 'QGroupBox', rejected
+        assert 'window_active' in rejected and 'vertical_scroll' in rejected, rejected
     else:
         raise AssertionError('Clipped target accepted')
 finally:
@@ -171,7 +179,8 @@ finally:
                QT_SCALE_FACTOR_ROUNDING_POLICY='PassThrough')
     result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, env=env,
                             capture_output=True, text=True, timeout=30)
-    assert result.returncode == 0, result.stdout + result.stderr
+    mapped = '\n'.join(f'{number}: {line}' for number, line in enumerate(code.splitlines(), 1))
+    assert result.returncode == 0, result.stdout + result.stderr + '\nGenerated source:\n' + mapped
 
 
 def test_logical_size_override_is_diagnostic_only(tmp_path):
