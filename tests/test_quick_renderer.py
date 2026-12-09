@@ -101,7 +101,7 @@ def test_real_profiles_mixed_wav(tmp_path,profile):
     tone=values[2000:10000]
     power=lambda hz: abs(sum(x*complex(math.cos(2*math.pi*hz*i/48000),math.sin(2*math.pi*hz*i/48000)) for i,x in enumerate(tone)))
     assert power(440)>power(1200)*20
-    record=Path('/tmp/voidmix-quick-work');record.mkdir(exist_ok=True)
+    record=tmp_path/'evidence';record.mkdir(parents=True,exist_ok=True)
     (record/(profile+'-evidence.json')).write_text(json.dumps(result,indent=2))
 
 

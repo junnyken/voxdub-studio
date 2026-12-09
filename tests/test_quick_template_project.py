@@ -330,3 +330,59 @@ def test_cleanup_refuses_substituted_owned_file(tmp_path, draft):
         assert asset.read_text() == 'user replacement'
     finally:
         asset.unlink(); held.rename(asset)
+
+
+@pytest.mark.parametrize('changed_authority', [None, 'handle', 'path'])
+def test_transfer_ctime_is_compared_within_authority(tmp_path, monkeypatch, changed_authority):
+    from types import SimpleNamespace
+
+    source = tmp_path / 'data'
+    data = b'stable Windows fixture'
+    source.write_bytes(data)
+    real_fstat = lifecycle.os.fstat
+    real_regular = lifecycle._regular
+    calls = {'handle': 0, 'path': 0}
+
+    def snapshot(info, authority):
+        calls[authority] += 1
+        fields = {name: getattr(info, name) for name in
+                  ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_nlink')}
+        # Reproduce Windows 3.12: each authority is stable but ctime differs.
+        fields['st_ctime_ns'] = 100 if authority == 'path' else 200
+        if changed_authority == authority and calls[authority] == 2:
+            fields['st_ctime_ns'] += 1
+        return SimpleNamespace(**fields)
+
+    monkeypatch.setattr(lifecycle.os, 'fstat', lambda fd: snapshot(real_fstat(fd), 'handle'))
+    monkeypatch.setattr(lifecycle, '_regular', lambda path: snapshot(real_regular(path), 'path'))
+    target = tmp_path / 'copy'
+    if changed_authority:
+        message = 'Source changed' if changed_authority == 'handle' else 'Source path changed'
+        with pytest.raises(ValueError, match=message):
+            lifecycle._transfer(source, target)
+    else:
+        assert lifecycle._transfer(source, target) == {
+            'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+        assert target.read_bytes() == data
+    assert source.read_bytes() == data
+
+
+@pytest.mark.parametrize('field', ['st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_nlink'])
+def test_transfer_rejects_cross_authority_stable_field_change(tmp_path, monkeypatch, field):
+    from types import SimpleNamespace
+
+    source = tmp_path / 'data'
+    source.write_bytes(b'bounded data')
+    real_fstat = lifecycle.os.fstat
+
+    def changed(fd):
+        info = real_fstat(fd)
+        fields = {name: getattr(info, name) for name in
+                  ('st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_nlink', 'st_ctime_ns')}
+        fields[field] += 1
+        return SimpleNamespace(**fields)
+
+    monkeypatch.setattr(lifecycle.os, 'fstat', changed)
+    with pytest.raises(ValueError, match='Source replaced before copy'):
+        lifecycle._transfer(source, tmp_path / 'copy')
+    assert not (tmp_path / 'copy').exists()

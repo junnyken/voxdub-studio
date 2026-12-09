@@ -1,5 +1,22 @@
 # TEST_LOG.md — VoxDub Studio
 
+## Actual Windows CI iterations — 09/12/2026
+
+- Candidate31e6941 pushed to stabilize/voidmix-20261202. User explicitly approved
+  registering ONLY nonpublishing quick workflow on main (9ed7437); no application
+  merge/release/deploy. Run48217959116 source step failed61/60pass/1skip/15errors,
+  build skipped. Real checkout autocrlf changed pinned JSON bytes.
+- Scoped LF attrs and metadata diagnostic pushed (2c40d03,4851b30); local named-step
+  structural fix passed10tests. Run48219601651: **8failed,114passed,1skipped,15errors**,
+  85.98s; profile hash failures gone, build still skipped.
+- Actual stable-file metadata: path ctime1796786254784737100, handle ctime
+  1796786254785947200; each authority before/after stable, identity/mtime/size/link
+  equal. Cross-authority ctime comparison falsely rejects stable file. Narrow fix
+  dispatched: preserve within-authority ctime and cross-authority stable identity
+  checks, plus replace test-only Linux /tmp artifact assumption with portable path.
+- No Windows package/frozen smoke success claimed. Full run logs/artifacts retained
+  outside git; no secret/file-content diagnostic dump.
+
 ## Compiler source-less identity independent validation — 09/12/2026
 
 - Main ran `QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 .venv-test/bin/python -m pytest -q tests/test_quick_frozen_identity.py tests/test_quick_template.py tests/test_quick_template_project.py tests/test_quick_renderer.py tests/test_quick_packaged_smoke.py tests/test_template_packaging.py`:

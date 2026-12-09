@@ -94,6 +94,11 @@ def _remove_registered(registry):
 
 def _transfer(source, target=None, *, expected=None, limit=MAX_FILE, on_create=None):
     """Bounded no-follow copy/hash, checking the opened inode before and after."""
+    # Windows stat and fstat can report different ctime values for one file.
+    # Compare ctime only within each authority; stable fields bind both views.
+    def stable(info):
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_nlink)
+
     source = _path(source)
     before = _regular(source)
     if not 0 < before.st_size <= limit:
@@ -107,7 +112,7 @@ def _transfer(source, target=None, *, expected=None, limit=MAX_FILE, on_create=N
     try:
         with os.fdopen(fd, 'rb') as stream:
             opened = os.fstat(stream.fileno())
-            if (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            if stable(opened) != stable(before):
                 raise ValueError('Source replaced before copy')
             if target is not None:
                 target = _path(target)
@@ -127,12 +132,10 @@ def _transfer(source, target=None, *, expected=None, limit=MAX_FILE, on_create=N
                 if dest:
                     dest.write(chunk)
             after = os.fstat(stream.fileno())
-            if (after.st_size, after.st_mtime_ns, after.st_ctime_ns, after.st_nlink) != (
-                    before.st_size, before.st_mtime_ns, before.st_ctime_ns, 1):
+            if stable(after) != stable(opened) or after.st_ctime_ns != opened.st_ctime_ns:
                 raise ValueError('Source changed during copy')
             current = _regular(source)
-            if (current.st_dev, current.st_ino, current.st_mtime_ns, current.st_size) != (
-                    before.st_dev, before.st_ino, before.st_mtime_ns, before.st_size):
+            if stable(current) != stable(before) or current.st_ctime_ns != before.st_ctime_ns:
                 raise ValueError('Source path changed during copy')
         value = dict(size=count, sha256=digest.hexdigest())
         if count != before.st_size or (expected is not None and value != expected):
@@ -190,7 +193,10 @@ class QuickTemplateProject:
         root = _path(asset_root)
         p, _ = qt._project(project, root, check_assets=False)
         obj = object.__new__(cls)
-        obj._root = Path(tempfile.mkdtemp(prefix='voxdub-quick-draft-'))
+        # Canonicalize the app-created root once: Windows TEMP can use an 8.3
+        # alias while resolved children use the long path. Keep the identity
+        # checks below; do not weaken asset containment to string-prefix checks.
+        obj._root = Path(tempfile.mkdtemp(prefix='voxdub-quick-draft-')).resolve(strict=True)
         obj._identity = obj._root.stat().st_ino, obj._root.stat().st_dev
         obj._owned = []
         obj._closed = False
