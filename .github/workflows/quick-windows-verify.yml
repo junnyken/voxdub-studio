@@ -118,7 +118,16 @@ jobs:
                   evidence = json.loads((output / 'status.json').read_text(encoding='utf-8'))
                   assert status['exit_code'] == 0 and evidence['status'] == 'passed'
                   assert evidence['platform'] == 'win32' and evidence['qt_platform'] == 'windows'
-                  assert evidence['scale'] == scale and len(evidence['screenshots']) == 4
+                  assert evidence['scale'] == scale
+                  required_screens = {'gallery', 'media', 'advanced-duration', 'advanced-trim',
+                                      'advanced-wav_button', 'advanced-wav', 'preview'}
+                  assert required_screens.issubset(evidence['screenshots']), 'Missing required screenshots'
+                  for name in required_screens:
+                      shot = evidence['screenshots'][name]
+                      path = output / shot['path']
+                      assert path.is_file(), 'Missing screenshot file: ' + name
+                      import hashlib
+                      assert hashlib.sha256(path.read_bytes()).hexdigest() == shot['sha256'], 'Screenshot hash mismatch: ' + name
                   assert evidence['checks'] and all(evidence['checks'].values())
                   assert evidence['human_uat_verified'] is False
                   assert evidence['packaged_gui_uat_verified'] is False
