@@ -1,10 +1,41 @@
 """Static CI guardrails only; no YAML dependency or Windows success claim."""
 import ast
+import hashlib
+import json
 from pathlib import Path
 import re
+import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/quick-windows-verify.yml'
+
+
+def test_windows_checkout_preserves_exact_quick_identity_bytes():
+    from autodub import quick_template as qt
+
+    paths = sorted((ROOT / 'templates/quick').rglob('*.json'))
+    paths.append(ROOT / 'autodub/quick_template.py')
+    for path in paths:
+        relative = path.relative_to(ROOT).as_posix()
+        attrs = subprocess.check_output(
+            ['git', 'check-attr', 'text', 'eol', '--', relative], cwd=ROOT,
+            text=True)
+        assert f'{relative}: text: set' in attrs
+        assert f'{relative}: eol: lf' in attrs
+        # Exercise Git's actual checkout filters, without changing the index/tree.
+        checkout = subprocess.check_output(
+            ['git', '-c', 'core.autocrlf=true', 'cat-file', '--filters',
+             f'HEAD:{relative}'], cwd=ROOT)
+        assert checkout == path.read_bytes(), relative
+        assert b'\r\n' not in checkout, relative
+        if path.parent == ROOT / 'templates/quick':
+            assert hashlib.sha256(checkout).hexdigest() == qt.PROFILE_HASHES[path.stem]
+
+    for manifest_path in (ROOT / 'templates/quick/demos').rglob('manifest.json'):
+        manifest = json.loads(manifest_path.read_bytes())
+        for name, digest in manifest.get('files', {}).items():
+            assert hashlib.sha256((manifest_path.parent / name).read_bytes()).hexdigest() == digest
+    assert qt._compiler_sha256() == hashlib.sha256(paths[-1].read_bytes()).hexdigest()
 
 
 def test_manual_readonly_nonpublishing_candidate():

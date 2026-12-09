@@ -56,6 +56,25 @@ jobs:
           ffprobe -version > ci-quick/ffprobe-version.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Record stable local path and handle metadata
+        shell: python
+        run: |
+          import json, os, pathlib
+          path = pathlib.Path('ci-quick/metadata-fixture.bin')
+          path.write_bytes(b'quick-local-metadata')
+          keys = ('st_size', 'st_mtime_ns', 'st_ctime_ns', 'st_nlink', 'st_dev', 'st_ino')
+          snap = lambda s: {k: getattr(s, k) for k in keys}
+          before = snap(path.stat(follow_symlinks=False))
+          fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+          with os.fdopen(fd, 'rb') as stream:
+              opened = snap(os.fstat(stream.fileno()))
+              stream.read()
+              after = snap(os.fstat(stream.fileno()))
+          current = snap(path.stat(follow_symlinks=False))
+          data = dict(path_before=before, handle_opened=opened, handle_after=after, path_after=current)
+          pathlib.Path('ci-quick/metadata.json').write_text(json.dumps(data, indent=2), encoding='utf-8')
+          print(json.dumps(data))
+
       - name: Focused source regression (offscreen, not native acceptance)
         timeout-minutes: 6
         env:
