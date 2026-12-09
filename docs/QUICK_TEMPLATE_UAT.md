@@ -7,7 +7,10 @@ Kế hoạch và tiêu chí gốc: [PLAN_QUICK_TEMPLATE_STUDIO.md](PLAN_QUICK_TE
 
 ## Điều kiện bắt đầu
 
-- Candidate đã có: commit **1b5a457**, [Windows run 48249844578](https://github.com/junnyken/voxdub-studio/actions/runs/48249844578), artifact **16257957864** (7 ngày lưu).
+- Candidate mới nhất: commit **9aebdad**, [Windows run 48273515397](https://github.com/junnyken/voxdub-studio/actions/runs/48273515397), artifact **16269455828** (7 ngày lưu).
+- Native source automation DPI **100%/150%/200% đã đạt**: mỗi mức60frame/2000ms,
+  keyboard/control visibility, export, stale rejection, save/reopen và close-worker
+  source preservation; screenshot/hash có bằng chứng. Đây không phải UAT người thật.
 - Ba video tham chiếu đã tạo và kiểm kỹ thuật; **thẩm mỹ/nghe bởi người thật chưa nghiệm thu**.
 - Source Windows **150 passed / 1 skipped**, build exe và frozen smoke đủ ba profile
   đã đạt; main đã đọc result.json. Native Qt source playback test đạt, nhưng GUI

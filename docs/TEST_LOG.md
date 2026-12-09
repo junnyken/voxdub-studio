@@ -1,5 +1,23 @@
 # TEST_LOG.md — VoxDub Studio
 
+## Windows DPI + packaged candidate PASS — 09/12/2026
+
+- Run48273515397 commit9aebdad: main downloaded/read actual evidence.
+  Source JUnit169collected: **168passed/1skipped/0fail/0error**,125.227s.
+- Native Windows DPI1/1.5/2 all child and parent statuses passed. Each actual
+  render/playback observed60frames/2000ms; keyboard reachability/full individual
+  Advanced control visibility, exactbyte export, stale rejection, save/reopen,
+  close during lifecycle worker and original source preservation all true.
+- Responsive runtime fix stacks forms and constrains edit page to viewport width;
+  final screenshot aggregator verifies required names plus actual file SHA256,
+  not outdated exact image count. No visibility/frame gate bypass.
+- Actual exe build and frozen3profile smoke ok=true/exit0. Candidate artifact
+  16269455828 (182761923bytes), evidence16270170055; retention7days.
+  https://github.com/junnyken/voxdub-studio/actions/runs/48273515397 .
+- Source-native automation, not packaged GUI human acceptance. No real audio-device
+  listening, novice5participants, upgrade/manual UAT, aesthetic approval or release
+  claimed. App code remains branch-only; no production deploy/tag/Release.
+
 ## Windows candidate actual PASS — 09/12/2026
 
 - Run48249844578, commit1b5a457, branch stabilize/voidmix-20261202: all workflow
