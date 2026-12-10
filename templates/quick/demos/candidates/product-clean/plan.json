@@ -1,0 +1,154 @@
+{
+  "assets": {
+    "first": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "image",
+      "path": "sources/scene0.png",
+      "sha256": "214f8cbc589d28cfbbca9e723c93c68f41441d218cca98f867832036203e7240",
+      "size": 20199
+    },
+    "last": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "image",
+      "path": "sources/scene2.png",
+      "sha256": "11ebeb8bf7cf0f71fef7f757bb675e188ba2d80e9f74a6447c01a50801fce49b",
+      "size": 20417
+    },
+    "motif": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "voice",
+      "path": "sources/motif.wav",
+      "sha256": "53877783c9f20b7fc7324e1ee23abd4cf1dac941b157209c64ceaa29921cfe1b",
+      "size": 576044
+    },
+    "moving": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "owner": "QT2 self-generated fixture author",
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis"
+      },
+      "kind": "video",
+      "path": "sources/moving.mp4",
+      "sha256": "42651e180d5831cb41ccb6f8372fe0e1d6e75889f2458c43b0a84e52cd5b2d78",
+      "size": 19523
+    }
+  },
+  "audio": {
+    "asset": "motif",
+    "audio_samples": 288000,
+    "bitrate": "128k",
+    "codec": "aac",
+    "mode": "wav",
+    "pad_silence": true,
+    "sample_rate": 48000,
+    "source_video_audio": "muted",
+    "trim": false
+  },
+  "brand": {
+    "color_id": "indigo",
+    "font_id": "system-segoe-ui-v1",
+    "snapshot_version": 1
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1920,
+    "width": 1080
+  },
+  "compiler_sha256": "9971f368e10b16c09e411e927c8a63b13fd079ca906ce03828ea51630f760e10",
+  "compiler_version": "voxdub.quick-compiler.v1",
+  "media_evidence": "803dd10706198d2ede3cd253f0289150d97071c1d040b7c97168cc45185b30bb",
+  "profile": {
+    "id": "product-clean",
+    "sha256": "b576ca354066d8dc2916b5d1a4efce951922217be52db30c366302b6bf1aadf2",
+    "version": 1
+  },
+  "project_sha256": "79bd9e233a8fc144030a4caa5ca8ab2f98e4b1b9839a14eb0761a35828bf129d",
+  "required_capabilities": [
+    "dissolve",
+    "image-loop",
+    "ken-burns",
+    "text",
+    "title-fade",
+    "video",
+    "wav-audio"
+  ],
+  "revision": 0,
+  "scenes": [
+    {
+      "duration_frames": 84,
+      "fit": "contain",
+      "media_asset": "first",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 84,
+      "source_in_frame": 0,
+      "start_frame": 0,
+      "text": {
+        "headline": "Thiết kế tinh gọn"
+      }
+    },
+    {
+      "duration_frames": 84,
+      "fit": "contain",
+      "media_asset": "moving",
+      "motion": {
+        "direction": "reverse",
+        "easing": "linear",
+        "effect": "none",
+        "zoom": 1
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 84,
+      "source_in_frame": 0,
+      "start_frame": 72,
+      "text": {
+        "headline": "Thiết kế tinh gọn"
+      }
+    },
+    {
+      "duration_frames": 72,
+      "fit": "contain",
+      "media_asset": "last",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 0,
+      "source_frames": 72,
+      "source_in_frame": 0,
+      "start_frame": 144,
+      "text": {
+        "headline": "Thiết kế tinh gọn"
+      }
+    }
+  ],
+  "schema_version": "voxdub.template-plan.v2",
+  "total_frames": 216
+}

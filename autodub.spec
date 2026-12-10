@@ -20,6 +20,8 @@ from PyInstaller.utils.hooks import collect_all
 ROOT = os.path.abspath(SPECPATH)
 
 datas = [
+    # Exact compiler identity data; verified against PYZ loader code at runtime.
+    (os.path.join(ROOT, "autodub", "quick_template.py"), "autodub"),
     # Các tiến trình con chạy bằng python của venv riêng — phải là tệp .py
     # thật trong gói (autodub.utils.bundled_file tìm chúng ở _internal).
     (os.path.join(ROOT, "autodub", "speech", "tts", "vieneu_worker.py"),
@@ -57,11 +59,13 @@ datas = [
     # Icon cửa sổ/taskbar (app.py nạp qua bundled_file).
     (os.path.join(ROOT, "logo.ico"), "."),
     (os.path.join(ROOT, "schemas"), "schemas"),
+    (os.path.join(ROOT, "templates", "quick"), os.path.join("templates", "quick")),
     (os.path.join(ROOT, "templates", "original"), os.path.join("templates", "original")),
     (os.path.join(ROOT, "fonts", "BarlowCondensed-Regular.ttf"), "fonts"),
 ]
 binaries = []
 hiddenimports = [
+    "autodub_gui.tu_kiem_quick_template",
     # Import lười (trong thân hàm) — liệt kê rõ để không bị sót khi
     # PyInstaller đổi cách phân tích bytecode.
     "autodub.content.generator",       # pipeline.py step 8
@@ -90,6 +94,10 @@ hiddenimports = [
     "autodub.template_media",
     "PIL.Image", "PIL.ImageDraw", "PIL.ImageFont",
     "autodub_gui.template_studio_page",
+    "autodub_gui.quick_template_panel", "autodub_gui.quick_template_copy",
+    "autodub.quick_template", "autodub.quick_template_project",
+    "autodub.quick_template_media", "autodub.quick_template_renderer",
+    "PySide6.QtMultimedia", "PySide6.QtMultimediaWidgets",
     "autodub_gui.script_review_panel",
     "autodub.script_review",
     "autodub.script_evidence",

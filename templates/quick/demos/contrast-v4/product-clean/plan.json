@@ -1,0 +1,157 @@
+{
+  "assets": {
+    "first": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene0.png",
+      "sha256": "802df925464fd7f685be0b56e9919d7eb67c6f5ef7d1bdffe9e60f75c7b94e0e",
+      "size": 76716
+    },
+    "last": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene2.png",
+      "sha256": "802df925464fd7f685be0b56e9919d7eb67c6f5ef7d1bdffe9e60f75c7b94e0e",
+      "size": 76716
+    },
+    "motif": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "voice",
+      "path": "sources/motif.wav",
+      "sha256": "9600ce48537fcb90068e0c688dd90e82401fb30e7511f8ee04c7d75b72ab4790",
+      "size": 1152044
+    },
+    "moving": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "video",
+      "path": "sources/moving.mp4",
+      "sha256": "f38a6524c3e1f8fa33a90ad3f3d5d4bceaa86f01ff174389dce23a06c11ecbf4",
+      "size": 36131
+    }
+  },
+  "audio": {
+    "asset": "motif",
+    "audio_samples": 576000,
+    "bitrate": "128k",
+    "codec": "aac",
+    "mode": "wav",
+    "pad_silence": false,
+    "sample_rate": 48000,
+    "source_video_audio": "muted",
+    "trim": false
+  },
+  "brand": {
+    "color_id": "indigo",
+    "font_id": "system-segoe-ui-v1",
+    "snapshot_version": 1
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1920,
+    "width": 1080
+  },
+  "compiler_sha256": "9971f368e10b16c09e411e927c8a63b13fd079ca906ce03828ea51630f760e10",
+  "compiler_version": "voxdub.quick-compiler.v1",
+  "media_evidence": "e5cb85cdfecc8e80bfdf196714089dddddccab54dd5b3bdeb1a838731c9f57dd",
+  "profile": {
+    "id": "product-clean",
+    "sha256": "b576ca354066d8dc2916b5d1a4efce951922217be52db30c366302b6bf1aadf2",
+    "version": 1
+  },
+  "project_sha256": "1d08bf455e76617d4f41b553edd91e9a0fa7388b950c127b4fd6fd8343cf7fb5",
+  "required_capabilities": [
+    "dissolve",
+    "image-loop",
+    "ken-burns",
+    "text",
+    "title-fade",
+    "video",
+    "wav-audio"
+  ],
+  "revision": 0,
+  "scenes": [
+    {
+      "duration_frames": 132,
+      "fit": "contain",
+      "media_asset": "first",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 132,
+      "source_in_frame": 0,
+      "start_frame": 0,
+      "text": {
+        "cta": "Chăm sóc mình mỗi ngày",
+        "headline": "Một chút dịu dàng"
+      }
+    },
+    {
+      "duration_frames": 132,
+      "fit": "contain",
+      "media_asset": "moving",
+      "motion": {
+        "direction": "reverse",
+        "easing": "linear",
+        "effect": "none",
+        "zoom": 1
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 132,
+      "source_in_frame": 0,
+      "start_frame": 120,
+      "text": {
+        "cta": "Chăm sóc mình mỗi ngày",
+        "headline": "Một chút dịu dàng"
+      }
+    },
+    {
+      "duration_frames": 120,
+      "fit": "contain",
+      "media_asset": "last",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 0,
+      "source_frames": 120,
+      "source_in_frame": 0,
+      "start_frame": 240,
+      "text": {
+        "cta": "Chăm sóc mình mỗi ngày",
+        "headline": "Một chút dịu dàng"
+      }
+    }
+  ],
+  "schema_version": "voxdub.template-plan.v2",
+  "total_frames": 360
+}

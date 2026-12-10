@@ -56,13 +56,104 @@ jobs:
           ffprobe -version > ci-quick/ffprobe-version.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Focused source regression (offscreen, not native acceptance)
+      - name: Record stable local path and handle metadata
+        shell: python
+        run: |
+          import json, os, pathlib
+          path = pathlib.Path('ci-quick/metadata-fixture.bin')
+          path.write_bytes(b'quick-local-metadata')
+          keys = ('st_size', 'st_mtime_ns', 'st_ctime_ns', 'st_nlink', 'st_dev', 'st_ino')
+          snap = lambda s: {k: getattr(s, k) for k in keys}
+          before = snap(path.stat(follow_symlinks=False))
+          fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+          with os.fdopen(fd, 'rb') as stream:
+              opened = snap(os.fstat(stream.fileno()))
+              stream.read()
+              after = snap(os.fstat(stream.fileno()))
+          current = snap(path.stat(follow_symlinks=False))
+          data = dict(path_before=before, handle_opened=opened, handle_after=after, path_after=current)
+          pathlib.Path('ci-quick/metadata.json').write_text(json.dumps(data, indent=2), encoding='utf-8')
+          print(json.dumps(data))
+
+      - name: Focused source regression (native Qt, not packaged acceptance)
         timeout-minutes: 6
         env:
-          QT_QPA_PLATFORM: offscreen
+          # Use the hosted Windows desktop for real QVideoWidget playback.
+          # Source playback remains separate from frozen smoke and human UAT.
+          QT_QPA_PLATFORM: windows
         run: |
-          python -m pytest -q tests/test_quick_template.py tests/test_quick_renderer.py tests/test_quick_template_project.py tests/test_quick_template_page.py tests/test_quick_packaged_smoke.py tests/test_quick_frozen_identity.py tests/test_template_packaging.py tests/test_quick_windows_workflow.py --junitxml=ci-quick/source-junit.xml 2>&1 | Tee-Object ci-quick/source-tests.log
+          python -m pytest -q tests/test_quick_template.py tests/test_quick_renderer.py tests/test_quick_template_project.py tests/test_quick_template_page.py tests/test_quick_packaged_smoke.py tests/test_quick_frozen_identity.py tests/test_template_packaging.py tests/test_quick_windows_workflow.py tests/test_quick_native_acceptance.py --junitxml=ci-quick/source-junit.xml 2>&1 | Tee-Object ci-quick/source-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Native source automated acceptance at three DPI scales (not human UAT)
+        timeout-minutes: 11
+        shell: python
+        run: |
+          import json, os, pathlib, subprocess, sys, time
+          root = pathlib.Path('ci-quick/native-acceptance')
+          root.mkdir(exist_ok=False)
+          failed = False
+          for scale in ('1', '1.5', '2'):
+              output = root / ('dpi-' + scale)
+              status = dict(scale=scale, status='starting', timed_out=False,
+                            human_uat_verified=False, packaged_gui_uat_verified=False)
+              started = time.monotonic()
+              env = os.environ.copy()
+              env.update(QT_QPA_PLATFORM='windows', QT_SCALE_FACTOR=scale,
+                         QT_SCALE_FACTOR_ROUNDING_POLICY='PassThrough')
+              proc = None
+              try:
+                  with (root / ('dpi-' + scale + '.log')).open('x', encoding='utf-8') as log:
+                      proc = subprocess.Popen([sys.executable, 'scripts/verify_quick_native_acceptance.py',
+                                               '--scale', scale, '--output', str(output)],
+                                              env=env, stdout=log, stderr=subprocess.STDOUT)
+                      try:
+                          status['exit_code'] = proc.wait(timeout=180)
+                      except subprocess.TimeoutExpired:
+                          status.update(status='timed-out', timed_out=True)
+                          subprocess.run(['taskkill.exe', '/PID', str(proc.pid), '/T', '/F'],
+                                         stdout=log, stderr=subprocess.STDOUT, timeout=15, check=True)
+                          proc.wait(timeout=5)
+                          raise TimeoutError('Owned Windows process tree exceeded 180 seconds')
+                  evidence = json.loads((output / 'status.json').read_text(encoding='utf-8'))
+                  assert status['exit_code'] == 0 and evidence['status'] == 'passed'
+                  assert evidence['platform'] == 'win32' and evidence['qt_platform'] == 'windows'
+                  assert evidence['scale'] == scale
+                  required_screens = {'gallery', 'media', 'advanced-duration', 'advanced-trim',
+                                      'advanced-wav_button', 'advanced-wav', 'preview'}
+                  assert required_screens.issubset(evidence['screenshots']), 'Missing required screenshots'
+                  for name in required_screens:
+                      shot = evidence['screenshots'][name]
+                      path = output / shot['path']
+                      assert path.is_file(), 'Missing screenshot file: ' + name
+                      import hashlib
+                      assert hashlib.sha256(path.read_bytes()).hexdigest() == shot['sha256'], 'Screenshot hash mismatch: ' + name
+                  assert evidence['checks'] and all(evidence['checks'].values())
+                  assert evidence['human_uat_verified'] is False
+                  assert evidence['packaged_gui_uat_verified'] is False
+                  status['status'] = 'passed'
+              except Exception as exc:
+                  failed = True
+                  if not status['timed_out']:
+                      status['status'] = 'failed'
+                  status['error'] = repr(exc)
+              finally:
+                  cleanup_error = None
+                  if proc is not None and proc.poll() is None:
+                      try:
+                          subprocess.run(['taskkill.exe', '/PID', str(proc.pid), '/T', '/F'],
+                                         capture_output=True, timeout=15, check=True)
+                          proc.wait(timeout=5)
+                      except Exception as exc:
+                          cleanup_error = exc
+                          status.update(status='cleanup-failed', error=repr(exc))
+                  status['elapsed_seconds'] = round(time.monotonic() - started, 3)
+                  (root / ('dpi-' + scale + '-process.json')).write_text(
+                      json.dumps(status, indent=2), encoding='utf-8')
+                  if cleanup_error is not None:
+                      raise RuntimeError('Cannot confirm owned process tree stopped; refusing next DPI') from cleanup_error
+          if failed:
+              raise SystemExit(1)
 
       - name: Build actual offline candidate from existing spec
         timeout-minutes: 12
@@ -73,8 +164,74 @@ jobs:
           if (-not (Test-Path dist/VoxDub/VoxDub.exe)) { throw 'Missing candidate executable' }
           # Keep the spec's complete onedir resource layout. Bundle only tools
           # needed for this offline candidate, never models/venvs/demo media.
-          Copy-Item (Get-Command ffmpeg).Source dist/VoxDub/ffmpeg.exe
-          Copy-Item (Get-Command ffprobe).Source dist/VoxDub/ffprobe.exe
+          # Resolve installed package binaries, never Chocolatey PATH shims.
+          $chocoRoot = $env:ChocolateyInstall
+          if (-not $chocoRoot -or -not [IO.Path]::IsPathFullyQualified($chocoRoot)) { throw 'Missing absolute Chocolatey root' }
+          $toolsRoot = Join-Path $chocoRoot 'lib/ffmpeg/tools'
+          if (-not (Test-Path -LiteralPath $toolsRoot -PathType Container)) { throw 'Missing installed ffmpeg tools' }
+          $toolsRoot = (Resolve-Path -LiteralPath $toolsRoot).Path
+          $preferred = Join-Path $toolsRoot 'ffmpeg/bin'
+          if ((Test-Path -LiteralPath (Join-Path $preferred 'ffmpeg.exe') -PathType Leaf) -and
+              (Test-Path -LiteralPath (Join-Path $preferred 'ffprobe.exe') -PathType Leaf)) {
+            $candidates = @((Get-Item -LiteralPath $preferred))
+          } else {
+            $candidates = @(Get-ChildItem -LiteralPath $toolsRoot -Filter ffmpeg.exe -File -Recurse |
+              Where-Object { Test-Path -LiteralPath (Join-Path $_.DirectoryName 'ffprobe.exe') -PathType Leaf } |
+              ForEach-Object { $_.Directory } | Sort-Object FullName -Unique)
+          }
+          if ($candidates.Count -ne 1) { throw "Ambiguous installed binary pair: $($candidates.Count)" }
+          $sourceDir = $candidates[0].FullName
+          $destination = (Resolve-Path -LiteralPath 'dist/VoxDub').Path
+          $isolatedCwd = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          New-Item -ItemType Directory -Path $isolatedCwd -ErrorAction Stop | Out-Null
+          function Test-ToolVersion([string]$binary, [string]$workingDirectory, [string]$log) {
+            $info = [Diagnostics.ProcessStartInfo]::new()
+            $info.FileName = $binary
+            $info.ArgumentList.Add('-version')
+            $info.WorkingDirectory = $workingDirectory
+            $info.UseShellExecute = $false
+            $info.RedirectStandardOutput = $true
+            $info.RedirectStandardError = $true
+            # Installed tools on PATH must not rescue relocated executables.
+            $info.Environment['PATH'] = Join-Path $env:SystemRoot 'System32'
+            $process = [Diagnostics.Process]::new()
+            $process.StartInfo = $info
+            try {
+              if (-not $process.Start()) { throw "Cannot start $binary" }
+              $stdout = $process.StandardOutput.ReadToEndAsync()
+              $stderr = $process.StandardError.ReadToEndAsync()
+              if (-not $process.WaitForExit(15000)) {
+                $process.Kill($true)
+                if (-not $process.WaitForExit(5000)) { throw "Cannot stop $binary" }
+                throw "Version check timed out: $binary"
+              }
+              if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout, $stderr), 5000)) {
+                throw "Version output timed out: $binary"
+              }
+              $output = $stdout.Result + $stderr.Result
+              $output | Set-Content -LiteralPath $log
+              $toolName = [IO.Path]::GetFileNameWithoutExtension($binary)
+              if ($process.ExitCode -ne 0 -or $output -notmatch ('(?m)^' + [regex]::Escape($toolName) + ' version ')) {
+                throw "Invalid tool version: $binary (exit $($process.ExitCode))"
+              }
+            } finally {
+              $process.Dispose()
+            }
+          }
+          # Fail closed: validate both sources before copying either executable.
+          foreach ($tool in @('ffmpeg', 'ffprobe')) {
+            Test-ToolVersion (Join-Path $sourceDir "$tool.exe") $isolatedCwd "ci-quick/$tool-source-version.log"
+          }
+          foreach ($tool in @('ffmpeg', 'ffprobe')) {
+            Copy-Item -LiteralPath (Join-Path $sourceDir "$tool.exe") -Destination $destination -ErrorAction Stop
+          }
+          # Preserve sibling DLLs for dynamic builds (static packages need none).
+          Get-ChildItem -LiteralPath $sourceDir -Filter '*.dll' -File | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $destination -ErrorAction Stop
+          }
+          foreach ($tool in @('ffmpeg', 'ffprobe')) {
+            Test-ToolVersion (Join-Path $destination "$tool.exe") $isolatedCwd "ci-quick/$tool-copied-version.log"
+          }
 
       - name: Frozen QUICK smoke with owned process-tree deadline
         timeout-minutes: 7

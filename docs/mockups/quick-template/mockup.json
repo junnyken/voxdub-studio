@@ -1,0 +1,49 @@
+{
+  "id": "voidmix-quick-template-qt0",
+  "status": "proposal-pending-BA-review",
+  "entry": "index.html",
+  "mode": "file-local-no-backend",
+  "screens": [
+    {
+      "id": "gallery",
+      "file": "screens/gallery.html",
+      "route": "#/gallery"
+    },
+    {
+      "id": "media",
+      "file": "screens/media.html",
+      "route": "#/media"
+    },
+    {
+      "id": "preview",
+      "file": "screens/preview.html",
+      "route": "#/preview"
+    },
+    {
+      "id": "advanced",
+      "file": "screens/advanced.html",
+      "route": "#/advanced"
+    }
+  ],
+  "primaryFlows": [
+    [
+      "gallery",
+      "media",
+      "preview"
+    ],
+    [
+      "media",
+      "advanced",
+      "media"
+    ],
+    [
+      "preview",
+      "media",
+      "preview"
+    ]
+  ],
+  "wording": "copy.js",
+  "designTokens": "design-system.css",
+  "backendActionsEnabled": false,
+  "networkEnabled": false
+}

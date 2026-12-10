@@ -1,0 +1,87 @@
+{
+  "schema_version": "voxdub.quick-project.v1",
+  "revision": 0,
+  "profile": {
+    "id": "announcement-story",
+    "version": 1,
+    "sha256": "735c5fcc896e4e2f134178046d4f473dbb173c86bf93d0162ec653a4533fe96b"
+  },
+  "media": [
+    "first",
+    "moving",
+    "last"
+  ],
+  "assets": {
+    "first": {
+      "path": "sources/scene0.png",
+      "size": 22053,
+      "sha256": "3f0b316f5e6e20f4915bd39912e5e0e91451bdf75a2a8c07bb9879d3ad3ae641",
+      "kind": "image",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "moving": {
+      "path": "sources/moving.mp4",
+      "size": 19569,
+      "sha256": "5fb9ff8fec07621992c3f104d6904b30e6732e926846cc19d2287ac96f6acd85",
+      "kind": "video",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "last": {
+      "path": "sources/scene2.png",
+      "size": 22268,
+      "sha256": "de8cc48e4169c2a8e7a5dfe5da7820d6a83619866d5fb0ca1961977af1f5c77c",
+      "kind": "image",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    },
+    "motif": {
+      "path": "sources/motif.wav",
+      "size": 576044,
+      "sha256": "39e66c4d55916f1a940caa12d38a74d59d48aab1060a63bc4865d22064d20cb8",
+      "kind": "voice",
+      "declaration": {
+        "source": "Local deterministic Python geometric drawing and additive PCM synthesis",
+        "owner": "QT2 self-generated fixture author",
+        "license": "Self-owned demo fixture; permission to reuse within VoxDub tests and reference candidates",
+        "consent": true,
+        "ai_origin": false
+      }
+    }
+  },
+  "text": {
+    "headline": "Một khởi đầu mới"
+  },
+  "brand": {},
+  "edits": {
+    "first": {
+      "duration_frames": 72
+    },
+    "moving": {
+      "duration_frames": 72
+    },
+    "last": {
+      "duration_frames": 72
+    }
+  },
+  "audio": {
+    "mode": "wav",
+    "asset": "motif"
+  }
+}

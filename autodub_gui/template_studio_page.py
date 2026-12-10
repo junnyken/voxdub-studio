@@ -169,6 +169,19 @@ class TemplateStudioPage(QWidget):
         self._script_review_panel = None
         self._guided_wizard = None
         self._build()
+        # Additive navigation: retain the legacy widget tree and contracts.
+        from PySide6.QtWidgets import QTabWidget
+        from .quick_template_panel import QuickTemplatePanel
+        outer = self.layout()
+        legacy = QWidget()
+        legacy_layout = QVBoxLayout(legacy)
+        while outer.count():
+            legacy_layout.addItem(outer.takeAt(0))
+        tabs = QTabWidget()
+        self.quick_panel = QuickTemplatePanel(self)
+        tabs.addTab(self.quick_panel, 'Tạo nhanh')
+        tabs.addTab(legacy, 'Studio truyền thống')
+        outer.addWidget(tabs)
         QApplication.instance().aboutToQuit.connect(self.shutdown)
 
     def _button(self, text, callback, layout):
@@ -708,7 +721,7 @@ class TemplateStudioPage(QWidget):
         self.status.setText(C.SCRIPT_APPLIED)
 
     def is_running(self):
-        return (self._worker is not None or bool(self._script_review_panel
+        return (self.quick_panel.is_running() or self._worker is not None or bool(self._script_review_panel
                 and self._script_review_panel.is_running()) or bool(self._guided_wizard
                 and self._guided_wizard.is_running()))
 
@@ -721,6 +734,7 @@ class TemplateStudioPage(QWidget):
     @Slot()
     def shutdown(self):
         self._closing = True
+        self.quick_panel.shutdown()
         if self._script_review_panel:
             self._script_review_panel.shutdown()
         if self._guided_wizard:

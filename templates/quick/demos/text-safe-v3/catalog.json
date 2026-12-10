@@ -1,0 +1,36 @@
+{
+  "variant": "text-safe-v3",
+  "review_status": "pending-human-review",
+  "items": [
+    {
+      "profile": {
+        "id": "product-clean",
+        "sha256": "b576ca354066d8dc2916b5d1a4efce951922217be52db30c366302b6bf1aadf2"
+      },
+      "video": "product-clean/candidate.mp4",
+      "thumbnail": "product-clean/thumbnail.png",
+      "manifest": "product-clean/manifest.json",
+      "sha256": "ac590f535150cc87e345e7a3aebb5141ca94361612870ca8c9a6863622a27385"
+    },
+    {
+      "profile": {
+        "id": "service-rhythm",
+        "sha256": "0e0c2764b06fef9c9534e1768f21a1e484fac5f3bb05390689c67ea69cdc8269"
+      },
+      "video": "service-rhythm/candidate.mp4",
+      "thumbnail": "service-rhythm/thumbnail.png",
+      "manifest": "service-rhythm/manifest.json",
+      "sha256": "6324ae51434a069c8a8801fc154168103a0b19d73c26389068292817c390fe32"
+    },
+    {
+      "profile": {
+        "id": "announcement-story",
+        "sha256": "735c5fcc896e4e2f134178046d4f473dbb173c86bf93d0162ec653a4533fe96b"
+      },
+      "video": "announcement-story/candidate.mp4",
+      "thumbnail": "announcement-story/thumbnail.png",
+      "manifest": "announcement-story/manifest.json",
+      "sha256": "bd88f1aac9380bdf6e3b414de21d94567944697412451d5c984629ab93d7ee45"
+    }
+  ]
+}

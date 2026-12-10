@@ -1,5 +1,319 @@
 # TEST_LOG.md — VoxDub Studio
 
+## Windows DPI + packaged candidate PASS — 09/12/2026
+
+- Run48273515397 commit9aebdad: main downloaded/read actual evidence.
+  Source JUnit169collected: **168passed/1skipped/0fail/0error**,125.227s.
+- Native Windows DPI1/1.5/2 all child and parent statuses passed. Each actual
+  render/playback observed60frames/2000ms; keyboard reachability/full individual
+  Advanced control visibility, exactbyte export, stale rejection, save/reopen,
+  close during lifecycle worker and original source preservation all true.
+- Responsive runtime fix stacks forms and constrains edit page to viewport width;
+  final screenshot aggregator verifies required names plus actual file SHA256,
+  not outdated exact image count. No visibility/frame gate bypass.
+- Actual exe build and frozen3profile smoke ok=true/exit0. Candidate artifact
+  16269455828 (182761923bytes), evidence16270170055; retention7days.
+  https://github.com/junnyken/voxdub-studio/actions/runs/48273515397 .
+- Source-native automation, not packaged GUI human acceptance. No real audio-device
+  listening, novice5participants, upgrade/manual UAT, aesthetic approval or release
+  claimed. App code remains branch-only; no production deploy/tag/Release.
+
+## Windows candidate actual PASS — 09/12/2026
+
+- Run48249844578, commit1b5a457, branch stabilize/voidmix-20261202: all workflow
+  steps succeeded. Main downloaded and read actual artifact evidence, not status only.
+- Native Windows source JUnit:151 collected, **150passed/1skipped/0fail/0error**,
+  149.387s. Actual Qt playback/review/export source test passed; remaining skip is
+  explicit source runtime smoke opt-in, separately covered by frozen smoke below.
+- Actual PyInstaller onedir VoxDub.exe built; real relocated FFmpeg/ffprobe version
+  checks passed (Chocolatey shim packaging corrected). Frozen smoke result:
+  ok=true/stage=complete/frozen=true/platform=win32/exit0,23.359s; all3 quick profiles
+  each render/decode12frames with audible decoded peak2050 and resource/font/tool
+  evidence. Unreviewed/stale exports remain blocked; no human review fabricated.
+- Candidate artifact16257957864:182759610bytes; evidence artifact16258052793.
+  Actions retains7days. Run URL https://github.com/junnyken/voxdub-studio/actions/runs/48249844578 .
+- Scope: nonpublishing offline QUICK candidate, not full installer/release acceptance.
+  Human visual/listening, DPI/upgrade/manual native GUI and novice UAT remain open;
+  frozen result explicitly has human_review/listening/gui_playback/UAT false.
+- No app merge to main, tag, GitHub Release or production deploy. Only workflow main
+  registration previously approved; app code stays on candidate branch.
+
+## Actual Windows CI iterations — 09/12/2026
+
+- Candidate31e6941 pushed to stabilize/voidmix-20261202. User explicitly approved
+  registering ONLY nonpublishing quick workflow on main (9ed7437); no application
+  merge/release/deploy. Run48217959116 source step failed61/60pass/1skip/15errors,
+  build skipped. Real checkout autocrlf changed pinned JSON bytes.
+- Scoped LF attrs and metadata diagnostic pushed (2c40d03,4851b30); local named-step
+  structural fix passed10tests. Run48219601651: **8failed,114passed,1skipped,15errors**,
+  85.98s; profile hash failures gone, build still skipped.
+- Actual stable-file metadata: path ctime1796786254784737100, handle ctime
+  1796786254785947200; each authority before/after stable, identity/mtime/size/link
+  equal. Cross-authority ctime comparison falsely rejects stable file. Narrow fix
+  dispatched: preserve within-authority ctime and cross-authority stable identity
+  checks, plus replace test-only Linux /tmp artifact assumption with portable path.
+- No Windows package/frozen smoke success claimed. Full run logs/artifacts retained
+  outside git; no secret/file-content diagnostic dump.
+
+## Compiler source-less identity independent validation — 09/12/2026
+
+- Main ran `QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 .venv-test/bin/python -m pytest -q tests/test_quick_frozen_identity.py tests/test_quick_template.py tests/test_quick_template_project.py tests/test_quick_renderer.py tests/test_quick_packaged_smoke.py tests/test_template_packaging.py`:
+  **120 passed, 1 skipped, 0 failed**, exit0, **192.40s**, two Pillow deprecation warnings.
+- Source/zipimport/sourceless-loader identity and fail-closed cases plus compiler,
+  real render/lifecycle/packaging regression passed. Skip is opt-in source runtime
+  smoke; actual PyInstaller Windows execution not inferred from loader simulation.
+- Actual Windows bundle build/run, device playback/listening, DPI/upgrade and novice
+  UAT remain open. No deployment, release, provider call or production config change.
+
+## Compiler source-less packaging identity — 09/12/2026, pending main test
+
+- Added exact compiler source as bundled data; source/zip/frozen loader lookup checks
+  compiled source matches loader code before SHA256. Missing/mismatch fails closed,
+  no dummy digest or bypass. Source edits intentionally stale old plans; not a full
+  transitive installation signature. Actual PYZ/Windows still unverified.
+- Worker static compile/check passed, no pytest; main focused new loader tests plus
+  compiler/lifecycle/renderer/packaging smoke regression running now. Do not reuse
+  the previous 163-pass result to certify this new compiler patch.
+- Quick packaged smoke source entry available, but Windows wrapper still hashes exe
+  only and actual Windows runtime/resource evidence is pending.
+
+## Independent repaired-media integrated regression — 09/12/2026
+
+- Main command: `QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 .venv-test/bin/python -m pytest -q tests/test_quick_media_matrix.py tests/test_quick_renderer.py tests/test_quick_template.py tests/test_quick_template_project.py tests/test_quick_template_page.py tests/test_template_renderer.py tests/test_quick_packaged_smoke.py tests/test_quick_windows_gate.py`.
+- **163 passed, 2 skipped, 0 failed**, exit0, **335.29s**; two Pillow deprecation
+  warnings and Qt offscreen notices. Includes independent difficult-media matrix:
+  contain edges, SAR, audio overload regressions now pass with display-correct reference.
+- Skips: explicit opt-in source smoke runtime and unavailable PowerShell parser;
+  no Windows/package execution inferred. Static Windows wrapper/helper tests ran.
+- Compiler packaged-source identity fix still in progress and not covered by this
+  completed run; it needs separate final verification before any packaged acceptance.
+
+## Media repair verification + packaged quick entry — 09/12/2026
+
+- Worker repaired contain inset (1016×1808 before max1.06 zoom), SAR-aware display
+  fit/autorotation and WAV sample-peak headroom (only sources above -6.02dBFS reduced),
+  with actual post-AAC float finite/peak<1 guard before publish.
+- Worker retained independent matrix unchanged and honestly reported 11pass/1fail:
+  SAR display ratio now2.0, but full-frame reference still distorted coded geometry.
+  Main inspected verifier and corrected reference to DAR-aware display fit, keeping
+  source-sequence MAE<5, marker/subject/peak criteria unchanged. Not a lowered tolerance.
+- Measured worker WAV float peaks loud .61280 / nearclip .60712 with zero overloaded
+  samples; quiet remains nonzero and no gain reduction. Edge subjects retained.
+- Main combined media/renderer/lifecycle/UI/compiler/legacy/smoke/Windows-static
+  regression currently running, not yet final. Earlier worker broad run had 3 new
+  fixture errors, corrected focused additions 6pass; not called all-green.
+- Packaged quick flag added before normal app startup:
+  `--tu-kiem-quick-template --bang-chung <NEW absolute directory>`. No review/playback
+  fabricated, unreviewed/stale exports must remain blocked. Source CLI refuses non-
+  frozen/non-Windows; actual Windows package not run. Compiler source-hash PYZ risk
+  found and narrow compatibility fix is being implemented; do not claim release-ready.
+
+## Difficult-media matrix — confirmed failures, 08/12/2026
+
+- Worker real generated-media run: **6 failed, 6 passed**, exit1,63.18s. Not customer
+  media or human/Windows/UAT evidence. Tests/scripts preserved for repair verification.
+- Confirmed contain image zoom drops edge subjects (3 shapes), SAR2:1 video becomes
+  square/distorted, valid loud/near-full-scale WAV produces decoded AAC float peaks
+  1.21019/1.22104 with overloaded samples. Output previously returned ready_for_review.
+- Passing sampled paths: left-focal cover static geometry, short video/VFR/rotation
+  motion/duration, source mute, quiet WAV/short padding/long rejection and stale-review
+  lifecycle. No claim all media combinations covered or sound perceptually accepted.
+- Narrow repairs dispatched for contain inset/motion, display aspect and AAC headroom
+  plus postencode float peak verification. Do not weaken independent matrix assertions.
+  Windows entry static tests pending until renderer worker's pytest completes.
+
+## Contrast-v4 independent verification complete — 08/12/2026
+
+- Main focused renderer/compiler/lifecycle/native page/legacy renderer/packaging:
+  **139 passed, 0 failed/skipped**, exit 0, **244.51s**, two Pillow deprecation
+  warnings and offscreen Qt setParent notices. This run verifies actual new styling.
+- Main generated remaining service/announcement separately and independently ran
+  `verify --variant contrast-v4 --deep`: all 3 passed, exit0. Each is 12s/360frames.
+- Gallery preference changed to complete contrast-v4 before v3/v2; focused catalog
+  regression **2 passed,12 deselected**,0.63s. Actual native gallery loaded 3 v4 cards
+  and screenshot captured. Existing per-file hash checks retained, no old artifacts
+  rewritten. Linux PulseAudio/PipeWire unavailable notices: no listening claim.
+- Requested pale-background optional title/CTA contrast issue is fixed in runtime
+  and current reference videos. Product thumbnail visually inspected; worker sampled
+  held-frame core/interior contrast >10:1. Human aesthetic approval and Windows/font/
+  real-device listening/UAT remain open, not inferred from measured contrast.
+
+## Contrast-v4 runtime fix — verification in progress, 08/12/2026
+
+- Runtime optional title/CTA now uses 64px white glyphs and local measured charcoal
+  plates (RGBA18/24/31/240), padded per block, safe-area bounded. Global post-join
+  composition and announcement whole-film fade retained. Blank fields add no plate.
+- Main inspected actual Product 270px thumbnail: title/CTA legible against pale
+  source without a full-frame scrim; this is visual inspection, not human UAT.
+- Worker measured held-frame core/interior contrast separately per block at 270/375px:
+  Product minimum headline10.5636 / CTA10.5931 at270; white/cream/dark/busy fixture
+  checks and negative white-on-white control passed. Excludes fade transients and
+  antialias edge pixels; not a universal perception/readability claim.
+- Main full focused regression and remaining two contrast-v4 renders/deep verification
+  are running; final result not yet claimed. Old demo artifacts remain unchanged.
+
+## Fixed-title regression rerun — 08/12/2026
+
+- Main reran renderer/native editing/lifecycle/legacy renderer/packaging tests after
+  correcting the measured half-fade mask: **92 passed, 0 failed/skipped**, exit 0,
+  **217.03s**, two Pillow deprecation warnings and Qt offscreen setParent notices.
+- This confirms the fixed global title layer and fade patch at that checkpoint.
+  It does NOT prove the later contrast-backplate change, currently in progress;
+  new runtime contrast changes require their own output measurements and regression.
+
+## text-safe-v3 family + fade measurement follow-up — 08/12/2026
+
+- Main generated service-rhythm (75.150s) and announcement-story (107.682s)
+  sequentially; no existing demo overwritten. Complete 3-item v3 catalog now exists.
+  Main `verify --variant text-safe-v3 --deep` passed all three, exit 0, 69.581s.
+- First post-recovery regression: **91 passed, 1 failed** in 200.92s. Failed
+  announcement half-fade test used >240 whiteness after 4× downsampling thin outlined
+  glyphs, selecting just 2 pixels. Main measured actual decoded output using existing
+  exclusive >180 ink mask: 359 pixels, held median201/opening101, median absolute
+  half-luminance residual1.0. Test now reuses that ink mask and absolute residual;
+  no runtime fade or acceptance tolerance weakened. Full focused rerun pending.
+- Product thumbnail inspected: optional text fixed but weak on pale background at
+  small size; contrast/readability still needs correction, not aesthetic acceptance.
+
+## Fixed global title overlay — recovery checkpoint 08/12/2026
+
+- Recovered renderer now joins visual-only scenes before compositing one optional
+  global headline/CTA raster at fixed canvas coordinates. Announcement full-film
+  fade applies after composition; blank text emits no overlay. Source baked text
+  cannot be removed by this feature.
+- Product text-safe-v3 candidate rendered/deep-verified by worker: 360 frames/12s;
+  main inspected actual thumbnail and observed weak small-size contrast on pale
+  background. No visual-readability acceptance claimed. Service/announcement v3
+  generation and independent regression are running at this checkpoint.
+- Previous 150-test result predates final recovery; not reused as proof of this patch.
+  Main diff whitespace check and original three template byte comparison passed.
+
+## Native edit UX seconds/crop-preview — 08/12/2026
+
+- Seconds controls retain exact integer-frame storage at 30fps, one-frame steps and
+  fraction helper. Added selected-scene label, image thumbnails and static source
+  cover/contain crop illustration; preview worker snapshots bounded local PNG/JPEG,
+  rejects oversized headers, serializes decode and drops stale selection responses.
+  Video uses truthful render-preview message, not a fabricated source frame.
+- Main inspected actual cover screenshot. It labels static crop vs final motion and
+  warns that baked source text cannot be removed by changing optional app title.
+- Main ran `QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 .venv-test/bin/python -m pytest -q tests/test_quick_template_page.py tests/test_quick_renderer.py tests/test_quick_template.py tests/test_quick_template_project.py tests/test_template_studio_page.py tests/test_template_packaging.py tests/test_template_renderer.py`:
+  **150 passed, 0 failed/skipped**, exit 0, **201.13s**, two Pillow deprecation warnings.
+- This verifies saved code at test start. Text-overlay worker timed out and a bounded
+  recovery is ongoing; final recovered renderer/demo changes MUST be tested again.
+  No complete text-safe-v3 catalog existed at this checkpoint. No claim of final
+  transition fix, Windows packaging/listening or human UAT acceptance.
+
+## QT4a authenticated server quote foundation — 08/12/2026
+
+- Added device-authenticated quick quote/unavailable-execution routes, persistent
+  quote model, strict binding/expiry/config price/cap, canonical quote consent and
+  atomic replay/conflict handling. Default off; no provider/billing call path.
+- Main independently ran `MONGOMS_RUNTIME_DOWNLOAD=false npm --prefix control_server test -- tests/quick-suggestions.test.js`:
+  **9 passed, 0 failed/skipped**, exit 0, **4367ms**. Actual isolated Mongo indexes,
+  Fastify authentication, concurrent same/different jobs and app registration tested.
+- Full npm suite not run. Before rollout, explicit index provisioning must include
+  model; no production index/config/migration/deploy performed. Successful AI generation,
+  capped reservation/charge/reconciliation and Python/UI quote transport remain absent.
+  Current execute returns explicit 503/unavailable/not_sent/known zero charge only.
+
+## Quick Studio integrated validation + polished-v2 — 08/12/2026
+
+- Main ran all quick compiler/renderer/demo/lifecycle/native UI/AI-core and legacy
+  template compiler/renderer/page/packaging tests together with Qt offscreen:
+  **296 passed, 2 skipped, 0 failed**, exit 0, **185.08s**. Two Pillow deprecation
+  warnings; Qt offscreen printed two setParent plugin notices after tests.
+  Skips: opt-in demo regeneration/deep test; standalone deep verification ran separately.
+- Main independently ran `.venv-test/bin/python scripts/render_quick_template_demos.py verify --variant polished-v2 --deep`: exit 0 for all 3 new videos.
+  Each is 324 frames / 10.8s, 1080×1920/30fps/H264/AAC, own source/provenance/hash,
+  thumbnail and contact sheet. Old candidates preserved; gallery now prioritizes
+  polished-v2 when catalog exists, per-file hash checks retained.
+- Main inspected all 3 actual output contact sheets. New original lighting/artwork
+  and typography improve composition, but transition text ghosting/clipping remains;
+  no claim of human aesthetic approval. User rejected previous visual quality.
+- QT4 Python suggestion safety/review core implemented; production entry returns
+  unavailable until real authenticated quote/cap execution support exists. No fake AI.
+  Server quote foundation in progress; no paid provider call or production write.
+- Windows package/native device audio listening and novice human UAT remain open.
+
+## QT3 native quick UI follow-up — 08/12/2026
+
+- Added native `QuickTemplatePanel` inside Template Studio's new quick tab; legacy
+  studio remains accessible. Actual demo catalog, drag/drop/picker/reorder, optional
+  text, Advanced edits/declarations/WAV, private lifecycle, save/reopen and player-bound
+  review/export use the existing QT core; packaging resources/hiddenimports updated.
+- Worker wrapper timed out without final report. Main inspected saved code and ran
+  `QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 .venv-test/bin/python -m pytest -q tests/test_quick_template_page.py tests/test_template_packaging.py tests/test_template_studio_page.py`:
+  **29 passed**, exit 0, **16.51s**. Includes actual local render→Qt frame/position/end
+  playback→explicit review→exact-byte export, reopen/edit reset, errors and shutdown.
+- Main captured/inspected actual native gallery at 1280×900; catalog still used old
+  candidates at this check. New polished-v2 references are being recovered after
+  generation wrapper timeout. Do not claim all three new variants complete yet.
+- Linux Qt reported missing PipeWire/PulseAudio connection. Video playback test passed;
+  no real audible device listening or Windows playback/packaged acceptance claimed.
+- User explicitly rejected old reference visual quality: technical pass is not
+  aesthetic acceptance. New Product contact sheet inspected; dissolve ghosting of
+  baked source text remains an observed quality limit. BA/human approval still open.
+- Optional AI safe suggestion core in progress; production provider/cost capability
+  is not claimed. No paid calls, deployment, publication or commit.
+
+## QT2 reference candidates + QT3 draft/review/export core — 08/12/2026
+
+- Three actual self-generated reference candidates delivered under
+  `templates/quick/demos/candidates/{product-clean,service-rhythm,announcement-story}`:
+  each **7.2s / 216 frames / 1080×1920 / 30fps / H264 yuv420p + AAC**, actual
+  frame-36 thumbnail, source PNG/MP4/WAV, project/plan/rights and hash manifest.
+- Main independently ran `.venv-test/bin/python scripts/render_quick_template_demos.py verify --deep`:
+  exit 0 for all three, full decode/frame/canvas/fps/hash/poster/audio/motion checks.
+  Reference approval remains `pending-human-review`; self-created fixtures are labeled.
+- QT3 core `QuickTemplateProject`: private verified import, atomic save-as/reopen,
+  revision-bound render receipt, edit/reopen review reset, exact-byte reviewed export,
+  no-clobber/alias/tamper checks and app-owned cleanup. Explicit `mark_reviewed()`
+  acknowledges caller/user action only, not actual player viewing/listening.
+- Main independently ran `PYTHONDONTWRITEBYTECODE=1 .venv-test/bin/python -m pytest -q tests/test_quick_template.py tests/test_quick_renderer.py tests/test_quick_demos.py tests/test_quick_template_project.py tests/test_template_studio.py tests/test_template_renderer.py`:
+  **176 passed, 2 skipped, 0 failed**, exit 0, **126.56s**. Two Pillow deprecation
+  warnings. Skips are opt-in deep verification and full regeneration; equivalent
+  standalone deep verification DID run above. Full final-script regeneration of all
+  three candidates was not rerun after metadata enhancements; do not claim it did.
+- Main `git diff --check` passed and all 3 original template files match HEAD bytes.
+- QT2 technical artifacts and QT3 core are complete within the requested scope.
+  Native gallery/UI wiring, Windows filesystem/packaged playback/listening, BA review
+  and novice UAT remain separate, not completed. Hard-link publication requires a
+  supporting filesystem; otherwise fail closed. No provider/deploy/publish/commit.
+
+## QT1b motion renderer + QT0 local mockup — 08/12/2026
+
+- Additive renderer v2 requires exact `quick_project`; private copies are re-inspected
+  and canonically recompiled before rendering. Added all three trusted quick profiles.
+- Main independently ran `PYTHONDONTWRITEBYTECODE=1 .venv-test/bin/python -m pytest -q tests/test_quick_template.py tests/test_quick_renderer.py tests/test_template_studio.py tests/test_template_renderer.py`:
+  **143 passed, 0 failed, 0 skipped**, exit 0, **94.80s**. Two Pillow `getdata()`
+  deprecation warnings in a test assertion; no render errors.
+- Real fixtures cover mixed media, motion/transition region samples, optional Vietnamese
+  text, exact output frames, AAC motif/nonzero waveform and padded silent tail;
+  forged evidence, aliases, tamper, disk/time/output-race failures and v1 regression.
+- QT0 provides 4 local clickable screens in `docs/mockups/quick-template/`, with
+  proposed wording and explicit disabled render/export/AI. Main inspected the shell
+  and 1280px Advanced screenshot; worker reports file:// browser checks at
+  375/768/1280 and keyboard/reduced-motion smoke. Not a native Qt verification.
+- QT2 real reference candidates and QT3 draft/review/export core are in progress.
+  No human reference approval, Windows playback/listening, package or novice UAT yet.
+  No provider call, deploy, publish or commit.
+
+## QT1a Quick Template compiler/inspection — 08/12/2026
+
+- Additive quick project/profile/plan schemas, product-clean compiler and real media
+  inspection; no runtime UI/render entry enabled in this slice.
+- Main independently ran `PYTHONDONTWRITEBYTECODE=1 .venv-test/bin/python -m pytest -q tests/test_quick_template.py tests/test_template_studio.py`:
+  **100 passed, 0 failed, 0 skipped**, exit 0, **7.39s**.
+- Main compared all three `templates/original/*.json` against HEAD: byte-identical.
+  `git diff --check` passed before this log update.
+- Native Sol execution wrapper returned `codex_turn_failed`; artifacts and worker
+  report existed, but wrapper success is NOT claimed. Test result above is main's
+  independent execution on actual saved code.
+- Compiler/inspection only: no motion MP4, AAC output, demo gallery, native quick UI,
+  Windows package or human UAT acceptance yet. QT1b renderer work and local QT0
+  mockup preparation are in progress. No provider calls, deploy, publish or commit.
+
 ## Windows VG7 follow-up — 07/12/2026
 
 - After user manual redeploy, app health200 source a00e4988a6ce/DBconnected.

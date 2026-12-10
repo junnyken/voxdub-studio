@@ -1,0 +1,157 @@
+{
+  "assets": {
+    "first": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene0.png",
+      "sha256": "bedb2c006dffc37c153e6070b800ccaa7a29d0af8dea15e781713ec18a728422",
+      "size": 108854
+    },
+    "last": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "image",
+      "path": "sources/scene2.png",
+      "sha256": "bedb2c006dffc37c153e6070b800ccaa7a29d0af8dea15e781713ec18a728422",
+      "size": 108854
+    },
+    "motif": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "voice",
+      "path": "sources/motif.wav",
+      "sha256": "60245d34976ef94babe9acb5fedf4bbbb2f3427356805337dcacb499bec99624",
+      "size": 864044
+    },
+    "moving": {
+      "declaration": {
+        "ai_origin": false,
+        "consent": true,
+        "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+        "owner": "VoxDub reference demo authors",
+        "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition"
+      },
+      "kind": "video",
+      "path": "sources/moving.mp4",
+      "sha256": "fc0b3892257d8be77d91b24effc6438fbe658522553509c1e18e3ea2da02a2b5",
+      "size": 43411
+    }
+  },
+  "audio": {
+    "asset": "motif",
+    "audio_samples": 432000,
+    "bitrate": "128k",
+    "codec": "aac",
+    "mode": "wav",
+    "pad_silence": false,
+    "sample_rate": 48000,
+    "source_video_audio": "muted",
+    "trim": false
+  },
+  "brand": {
+    "color_id": "indigo",
+    "font_id": "system-segoe-ui-v1",
+    "snapshot_version": 1
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1920,
+    "width": 1080
+  },
+  "compiler_sha256": "9971f368e10b16c09e411e927c8a63b13fd079ca906ce03828ea51630f760e10",
+  "compiler_version": "voxdub.quick-compiler.v1",
+  "media_evidence": "f20eaf6af2f56bd5f82d640134f456ff0337c16159278fca789127a71b48462d",
+  "profile": {
+    "id": "service-rhythm",
+    "sha256": "0e0c2764b06fef9c9534e1768f21a1e484fac5f3bb05390689c67ea69cdc8269",
+    "version": 1
+  },
+  "project_sha256": "49645d57f53327ca82e931cf53c8fc850048e024b6e294b284bba767d4d879bd",
+  "required_capabilities": [
+    "image-loop",
+    "ken-burns",
+    "slide",
+    "text",
+    "title-fade",
+    "video",
+    "wav-audio"
+  ],
+  "revision": 0,
+  "scenes": [
+    {
+      "duration_frames": 102,
+      "fit": "contain",
+      "media_asset": "first",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 102,
+      "source_in_frame": 0,
+      "start_frame": 0,
+      "text": {
+        "cta": "Cùng tạo nên bản sắc",
+        "headline": "Kể câu chuyện của bạn"
+      }
+    },
+    {
+      "duration_frames": 102,
+      "fit": "contain",
+      "media_asset": "moving",
+      "motion": {
+        "direction": "reverse",
+        "easing": "linear",
+        "effect": "none",
+        "zoom": 1
+      },
+      "overlap_out_frames": 12,
+      "source_frames": 102,
+      "source_in_frame": 0,
+      "start_frame": 90,
+      "text": {
+        "cta": "Cùng tạo nên bản sắc",
+        "headline": "Kể câu chuyện của bạn"
+      }
+    },
+    {
+      "duration_frames": 90,
+      "fit": "contain",
+      "media_asset": "last",
+      "motion": {
+        "direction": "forward",
+        "easing": "linear",
+        "effect": "ken-burns",
+        "zoom": 1.06
+      },
+      "overlap_out_frames": 0,
+      "source_frames": 90,
+      "source_in_frame": 0,
+      "start_frame": 180,
+      "text": {
+        "cta": "Cùng tạo nên bản sắc",
+        "headline": "Kể câu chuyện của bạn"
+      }
+    }
+  ],
+  "schema_version": "voxdub.template-plan.v2",
+  "total_frames": 270
+}

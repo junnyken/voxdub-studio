@@ -1,5 +1,11 @@
 # PLAN.md — Roadmap nâng cấp VoxDub Studio
 
+> **Quick Template Studio (08/12/2026):** [kế hoạch nâng cấp đầy đủ](PLAN_QUICK_TEMPLATE_STUDIO.md), theo thứ tự compiler/renderer chuyển động + audio → 3 video mẫu thật → luồng native nhanh → AI tùy chọn (chữ/thứ tự/crop) → UAT người không chuyên. QT1a/QT1b, QT2 artifacts và QT3 lifecycle đã qua kiểm chứng độc lập 176 test (2 opt-in skip; deep verify chạy riêng đạt); QT0 mockup local đã có. Native QT3 UI đã nối app và main kiểm 29 test đạt (gồm Qt playback thực); bộ polished-v2 đã tạo đủ 3 candidate, gallery chuyển sang bộ mới, chưa đạt human aesthetic acceptance. QT4 safety/review core đã nằm trong lượt main 296 test đạt; quote/cap server foundation có 9 test main kiểm đạt, nhưng execution vẫn unavailable, chưa có provider/capped billing/client UI wiring. Windows, wording và human UAT chưa nghiệm thu.
+>
+> **Windows candidate đã đạt 09/12:** run [48249844578](https://github.com/junnyken/voxdub-studio/actions/runs/48249844578), commit `1b5a457`: source Windows 150pass/1skip, build exe và frozen quick smoke cả 3 profile đạt; main đã đọc artifact. Candidate không phát hành; manual DPI/upgrade/listening và novice UAT còn mở.
+>
+> **Quick Studio — cập nhật tiếp:** sửa tương phản runtime và đủ 3 contrast-v4 đã kiểm; main 139 test + 2 catalog test đạt, gallery ưu tiên bộ mới. Đã kiểm media khó bằng render thật: 3 lỗi xác nhận (contain zoom cắt mép, SAR video sai tỷ lệ, AAC quá đỉnh), baseline 6 fail/6 pass; đang sửa và giữ regression độc lập. Script Windows đã chuẩn bị, chưa chạy native Windows. Chưa có Windows/human UAT, không coi fixture tự tạo là dữ liệu khách hàng thật.
+>
 > **Kế hoạch hiện tại (02/12/2026):** [Stabilization desktop, local regression và evidence gates](PLAN_STABILIZATION_2026-12-02.md). Lịch sử bên dưới được giữ nguyên.
 >
 > **I0-SB-FF — đã đạt packaged Windows clean/upgrade/ca âm:** [FFmpeg trong sandbox Windows](MINI-SPEC_I0_Storyboard_FFmpeg_Sandbox.md), SHA `a0923fb`, run `46857240040`. GUI Windows tương tác và cloud E2E còn chưa nghiệm thu.

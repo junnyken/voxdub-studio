@@ -1,0 +1,597 @@
+{
+  "schema": "voxdub.quick-demo.contrast-v4",
+  "variant": "contrast-v4",
+  "label": "Demo tự tạo — không phải kết quả khách hàng",
+  "review_status": "pending-human-review",
+  "profile": {
+    "id": "service-rhythm",
+    "version": 1,
+    "sha256": "0e0c2764b06fef9c9534e1768f21a1e484fac5f3bb05390689c67ea69cdc8269"
+  },
+  "total_frames": 270,
+  "duration_s": 9.0,
+  "thumbnail_frame": 36,
+  "provenance": {
+    "source": "Original local Pillow raster/vector illustration and original enveloped additive chord composition",
+    "owner": "VoxDub reference demo authors",
+    "license": "Self-owned original demo artwork and music; reuse permitted within VoxDub",
+    "consent": true,
+    "ai_origin": false,
+    "provider": null
+  },
+  "render": {
+    "schema": "voxdub.template-render-result.v2",
+    "status": "ready_for_review",
+    "requires_human_review": true,
+    "output": "candidate.mp4",
+    "output_sha256": "96ac8766e3da179900e120d46dc2df89a2944655527a286b42f84c3206f76196",
+    "plan_sha256": "ec413b2b0315911a855a418f84bec3282d01c6b9d45cb364a1daf957f31327a5",
+    "total_frames": 270,
+    "duration_s": 9.0,
+    "font": {
+      "font_id": "system-segoe-ui-v1",
+      "mapping": "bundled-barlow-condensed-v1",
+      "sha256": "dd8271eb0ced7add028539113155a99000c1e62dee2dc48a1b2765c00f4862ab"
+    },
+    "assets": {
+      "schema_version": "voxdub.quick-media-evidence.v1",
+      "project_sha256": "49645d57f53327ca82e931cf53c8fc850048e024b6e294b284bba767d4d879bd",
+      "assets": {
+        "first": {
+          "sha256": "bedb2c006dffc37c153e6070b800ccaa7a29d0af8dea15e781713ec18a728422",
+          "kind": "image",
+          "width": 720,
+          "height": 1280,
+          "probe": {
+            "streams": [
+              {
+                "index": 0,
+                "codec_name": "png",
+                "codec_long_name": "PNG (Portable Network Graphics) image",
+                "codec_type": "video",
+                "codec_tag_string": "[0][0][0][0]",
+                "codec_tag": "0x0000",
+                "width": 720,
+                "height": 1280,
+                "coded_width": 720,
+                "coded_height": 1280,
+                "closed_captions": 0,
+                "film_grain": 0,
+                "has_b_frames": 0,
+                "pix_fmt": "rgb24",
+                "level": -99,
+                "color_range": "pc",
+                "color_space": "gbr",
+                "refs": 1,
+                "r_frame_rate": "25/1",
+                "avg_frame_rate": "25/1",
+                "time_base": "1/25",
+                "start_pts": 0,
+                "start_time": "0.000000",
+                "duration_ts": 1,
+                "duration": "0.040000",
+                "disposition": {
+                  "default": 0,
+                  "dub": 0,
+                  "original": 0,
+                  "comment": 0,
+                  "lyrics": 0,
+                  "karaoke": 0,
+                  "forced": 0,
+                  "hearing_impaired": 0,
+                  "visual_impaired": 0,
+                  "clean_effects": 0,
+                  "attached_pic": 0,
+                  "timed_thumbnails": 0,
+                  "non_diegetic": 0,
+                  "captions": 0,
+                  "descriptions": 0,
+                  "metadata": 0,
+                  "dependent": 0,
+                  "still_image": 0
+                }
+              }
+            ],
+            "format": {
+              "nb_streams": 1,
+              "nb_programs": 0,
+              "format_name": "image2",
+              "format_long_name": "image2 sequence",
+              "start_time": "0.000000",
+              "duration": "0.040000",
+              "probe_score": 25
+            }
+          }
+        },
+        "last": {
+          "sha256": "bedb2c006dffc37c153e6070b800ccaa7a29d0af8dea15e781713ec18a728422",
+          "kind": "image",
+          "width": 720,
+          "height": 1280,
+          "probe": {
+            "streams": [
+              {
+                "index": 0,
+                "codec_name": "png",
+                "codec_long_name": "PNG (Portable Network Graphics) image",
+                "codec_type": "video",
+                "codec_tag_string": "[0][0][0][0]",
+                "codec_tag": "0x0000",
+                "width": 720,
+                "height": 1280,
+                "coded_width": 720,
+                "coded_height": 1280,
+                "closed_captions": 0,
+                "film_grain": 0,
+                "has_b_frames": 0,
+                "pix_fmt": "rgb24",
+                "level": -99,
+                "color_range": "pc",
+                "color_space": "gbr",
+                "refs": 1,
+                "r_frame_rate": "25/1",
+                "avg_frame_rate": "25/1",
+                "time_base": "1/25",
+                "start_pts": 0,
+                "start_time": "0.000000",
+                "duration_ts": 1,
+                "duration": "0.040000",
+                "disposition": {
+                  "default": 0,
+                  "dub": 0,
+                  "original": 0,
+                  "comment": 0,
+                  "lyrics": 0,
+                  "karaoke": 0,
+                  "forced": 0,
+                  "hearing_impaired": 0,
+                  "visual_impaired": 0,
+                  "clean_effects": 0,
+                  "attached_pic": 0,
+                  "timed_thumbnails": 0,
+                  "non_diegetic": 0,
+                  "captions": 0,
+                  "descriptions": 0,
+                  "metadata": 0,
+                  "dependent": 0,
+                  "still_image": 0
+                }
+              }
+            ],
+            "format": {
+              "nb_streams": 1,
+              "nb_programs": 0,
+              "format_name": "image2",
+              "format_long_name": "image2 sequence",
+              "start_time": "0.000000",
+              "duration": "0.040000",
+              "probe_score": 25
+            }
+          }
+        },
+        "motif": {
+          "sha256": "60245d34976ef94babe9acb5fedf4bbbb2f3427356805337dcacb499bec99624",
+          "kind": "voice",
+          "width": 0,
+          "height": 0,
+          "probe": {
+            "streams": [
+              {
+                "index": 0,
+                "codec_name": "pcm_s16le",
+                "codec_long_name": "PCM signed 16-bit little-endian",
+                "codec_type": "audio",
+                "codec_tag_string": "[1][0][0][0]",
+                "codec_tag": "0x0001",
+                "sample_fmt": "s16",
+                "sample_rate": "48000",
+                "channels": 1,
+                "bits_per_sample": 16,
+                "initial_padding": 0,
+                "r_frame_rate": "0/0",
+                "avg_frame_rate": "0/0",
+                "time_base": "1/48000",
+                "duration_ts": 432000,
+                "duration": "9.000000",
+                "bit_rate": "768000",
+                "disposition": {
+                  "default": 0,
+                  "dub": 0,
+                  "original": 0,
+                  "comment": 0,
+                  "lyrics": 0,
+                  "karaoke": 0,
+                  "forced": 0,
+                  "hearing_impaired": 0,
+                  "visual_impaired": 0,
+                  "clean_effects": 0,
+                  "attached_pic": 0,
+                  "timed_thumbnails": 0,
+                  "non_diegetic": 0,
+                  "captions": 0,
+                  "descriptions": 0,
+                  "metadata": 0,
+                  "dependent": 0,
+                  "still_image": 0
+                }
+              }
+            ],
+            "format": {
+              "nb_streams": 1,
+              "nb_programs": 0,
+              "format_name": "wav",
+              "format_long_name": "WAV / WAVE (Waveform Audio)",
+              "duration": "9.000000",
+              "size": "864044",
+              "bit_rate": "768039",
+              "probe_score": 0
+            }
+          },
+          "audio_samples": 432000,
+          "sample_rate": 48000
+        },
+        "moving": {
+          "sha256": "fc0b3892257d8be77d91b24effc6438fbe658522553509c1e18e3ea2da02a2b5",
+          "kind": "video",
+          "width": 720,
+          "height": 1280,
+          "probe": {
+            "streams": [
+              {
+                "index": 0,
+                "codec_name": "h264",
+                "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+                "profile": "High",
+                "codec_type": "video",
+                "codec_tag_string": "avc1",
+                "codec_tag": "0x31637661",
+                "width": 720,
+                "height": 1280,
+                "coded_width": 720,
+                "coded_height": 1280,
+                "closed_captions": 0,
+                "film_grain": 0,
+                "has_b_frames": 2,
+                "pix_fmt": "yuv420p",
+                "level": 31,
+                "chroma_location": "left",
+                "field_order": "progressive",
+                "refs": 1,
+                "is_avc": "true",
+                "nal_length_size": "4",
+                "id": "0x1",
+                "r_frame_rate": "30/1",
+                "avg_frame_rate": "30/1",
+                "time_base": "1/15360",
+                "start_pts": 0,
+                "start_time": "0.000000",
+                "duration_ts": 52224,
+                "duration": "3.400000",
+                "bit_rate": "97244",
+                "bits_per_raw_sample": "8",
+                "nb_frames": "102",
+                "extradata_size": 45,
+                "disposition": {
+                  "default": 1,
+                  "dub": 0,
+                  "original": 0,
+                  "comment": 0,
+                  "lyrics": 0,
+                  "karaoke": 0,
+                  "forced": 0,
+                  "hearing_impaired": 0,
+                  "visual_impaired": 0,
+                  "clean_effects": 0,
+                  "attached_pic": 0,
+                  "timed_thumbnails": 0,
+                  "non_diegetic": 0,
+                  "captions": 0,
+                  "descriptions": 0,
+                  "metadata": 0,
+                  "dependent": 0,
+                  "still_image": 0
+                },
+                "tags": {
+                  "language": "und",
+                  "handler_name": "VideoHandler",
+                  "vendor_id": "[0][0][0][0]",
+                  "encoder": "Lavc60.31.102 libx264"
+                }
+              }
+            ],
+            "format": {
+              "nb_streams": 1,
+              "nb_programs": 0,
+              "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+              "format_long_name": "QuickTime / MOV",
+              "start_time": "0.000000",
+              "duration": "3.400000",
+              "size": "43411",
+              "bit_rate": "102143",
+              "probe_score": 0,
+              "tags": {
+                "major_brand": "isom",
+                "minor_version": "512",
+                "compatible_brands": "isomiso2avc1mp41",
+                "encoder": "Lavf60.16.100"
+              }
+            }
+          },
+          "usable_frames_30": 102
+        }
+      },
+      "tool_versions": {
+        "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+        "ffprobe": "ffprobe version 6.1.1-3ubuntu5 Copyright (c) 2007-2023 the FFmpeg developers"
+      }
+    },
+    "output_probe": {
+      "streams": [
+        {
+          "index": 0,
+          "codec_name": "aac",
+          "codec_long_name": "AAC (Advanced Audio Coding)",
+          "profile": "LC",
+          "codec_type": "audio",
+          "codec_tag_string": "mp4a",
+          "codec_tag": "0x6134706d",
+          "sample_fmt": "fltp",
+          "sample_rate": "48000",
+          "channels": 1,
+          "channel_layout": "mono",
+          "bits_per_sample": 0,
+          "initial_padding": 0,
+          "id": "0x1",
+          "r_frame_rate": "0/0",
+          "avg_frame_rate": "0/0",
+          "time_base": "1/48000",
+          "start_pts": 0,
+          "start_time": "0.000000",
+          "duration_ts": 432000,
+          "duration": "9.000000",
+          "bit_rate": "125170",
+          "nb_frames": "423",
+          "nb_read_frames": "422",
+          "extradata_size": 5,
+          "disposition": {
+            "default": 1,
+            "dub": 0,
+            "original": 0,
+            "comment": 0,
+            "lyrics": 0,
+            "karaoke": 0,
+            "forced": 0,
+            "hearing_impaired": 0,
+            "visual_impaired": 0,
+            "clean_effects": 0,
+            "attached_pic": 0,
+            "timed_thumbnails": 0,
+            "non_diegetic": 0,
+            "captions": 0,
+            "descriptions": 0,
+            "metadata": 0,
+            "dependent": 0,
+            "still_image": 0
+          },
+          "tags": {
+            "language": "und",
+            "handler_name": "SoundHandler",
+            "vendor_id": "[0][0][0][0]"
+          }
+        },
+        {
+          "index": 1,
+          "codec_name": "h264",
+          "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+          "profile": "High",
+          "codec_type": "video",
+          "codec_tag_string": "avc1",
+          "codec_tag": "0x31637661",
+          "width": 1080,
+          "height": 1920,
+          "coded_width": 1088,
+          "coded_height": 1920,
+          "closed_captions": 0,
+          "film_grain": 0,
+          "has_b_frames": 2,
+          "sample_aspect_ratio": "1:1",
+          "display_aspect_ratio": "9:16",
+          "pix_fmt": "yuv420p",
+          "level": 40,
+          "chroma_location": "left",
+          "field_order": "progressive",
+          "refs": 4,
+          "is_avc": "true",
+          "nal_length_size": "4",
+          "id": "0x2",
+          "r_frame_rate": "30/1",
+          "avg_frame_rate": "30/1",
+          "time_base": "1/15360",
+          "start_pts": 0,
+          "start_time": "0.000000",
+          "duration_ts": 138240,
+          "duration": "9.000000",
+          "bit_rate": "821851",
+          "bits_per_raw_sample": "8",
+          "nb_frames": "270",
+          "nb_read_frames": "270",
+          "extradata_size": 47,
+          "disposition": {
+            "default": 1,
+            "dub": 0,
+            "original": 0,
+            "comment": 0,
+            "lyrics": 0,
+            "karaoke": 0,
+            "forced": 0,
+            "hearing_impaired": 0,
+            "visual_impaired": 0,
+            "clean_effects": 0,
+            "attached_pic": 0,
+            "timed_thumbnails": 0,
+            "non_diegetic": 0,
+            "captions": 0,
+            "descriptions": 0,
+            "metadata": 0,
+            "dependent": 0,
+            "still_image": 0
+          },
+          "tags": {
+            "language": "und",
+            "handler_name": "VideoHandler",
+            "vendor_id": "[0][0][0][0]",
+            "encoder": "Lavc60.31.102 libx264"
+          }
+        }
+      ],
+      "format": {
+        "nb_streams": 2,
+        "nb_programs": 0,
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "format_long_name": "QuickTime / MOV",
+        "start_time": "0.000000",
+        "duration": "9.000000",
+        "size": "1077019",
+        "bit_rate": "957350",
+        "probe_score": 100,
+        "tags": {
+          "major_brand": "isom",
+          "minor_version": "512",
+          "compatible_brands": "isomiso2avc1mp41",
+          "encoder": "Lavf60.16.100"
+        }
+      }
+    }
+  },
+  "checks": {
+    "frames": [
+      {
+        "frame": 0,
+        "sha256": "8a86cba47ebcc051bee39926739c5595a76d3ac5aeff8b6c090645b725cbbc56",
+        "mean_luma": 85.33333333333333
+      },
+      {
+        "frame": 8,
+        "sha256": "c15b1105b2b60a0cc4133f34e901879e66e710647c4c58b3ebe0d4b6265484cc",
+        "mean_luma": 86.0
+      },
+      {
+        "frame": 36,
+        "sha256": "1b1bebf98eb6e9dfcae0ff5a9fa610402ba321a7c4c66feda8846c8266aa3f0b",
+        "mean_luma": 87.33333333333333
+      },
+      {
+        "frame": 84,
+        "sha256": "6856ba023b077418513133ddc4551121f1a142f236cb39ab7d06bc2a7d46d688",
+        "mean_luma": 89.66666666666667
+      },
+      {
+        "frame": 96,
+        "sha256": "f71d59293399352cd478a459064b95709cc6ee81704ab90bec317a91aeb2cf61",
+        "mean_luma": 79.66666666666667
+      },
+      {
+        "frame": 135,
+        "sha256": "5c6eb566d910884c714ef93615f07bae5cdf3d3295c00db5a4446e8e29c44537",
+        "mean_luma": 85.33333333333333
+      },
+      {
+        "frame": 174,
+        "sha256": "124449f48ce5ef7bdafd1e9b717aad6130d95aad221a1eaec778918ec33aaf25",
+        "mean_luma": 85.33333333333333
+      },
+      {
+        "frame": 186,
+        "sha256": "a31842df1201e89fcca7f0a5c2ca3cf8ffcdbabe77178edbd86116557f6acc40",
+        "mean_luma": 78.0
+      },
+      {
+        "frame": 261,
+        "sha256": "6a4c6330ec6a7900f09fc3d27d73a6c7f244180486bbc5e5ac989a38a2b4c2a5",
+        "mean_luma": 90.0
+      },
+      {
+        "frame": 269,
+        "sha256": "316df41beb7b8aedd54eee7e0b504a04b569c12e58c29361327ba5736cdc8e14",
+        "mean_luma": 90.33333333333333
+      }
+    ],
+    "audio": {
+      "samples": 432128,
+      "peak": 5761,
+      "rms": 1425.746,
+      "last_50ms_rms": 43.83,
+      "windows_rms": [
+        1610.748,
+        1302.586,
+        1454.141,
+        1704.258,
+        1200.837,
+        1733.434,
+        1398.893,
+        1433.899,
+        728.117
+      ]
+    }
+  },
+  "effects": {
+    "source": [
+      "Static self-owned illustration; packaging and small demo label baked in; no advanced source motion"
+    ],
+    "template": [
+      "image-loop",
+      "ken-burns",
+      "slide",
+      "text",
+      "title-fade",
+      "video",
+      "wav-audio"
+    ]
+  },
+  "code_hashes": {
+    "scripts/render_quick_template_demos.py": "1f63613d61aa1b3984b77f752dcf9218427c3592da891f73931b3f9ae755a266",
+    "autodub/quick_template.py": "9971f368e10b16c09e411e927c8a63b13fd079ca906ce03828ea51630f760e10",
+    "autodub/quick_template_media.py": "fc172f84c510c85f2c6072a75207e3285ede6b9c36bdfe1e5cfb04ec8a136884",
+    "autodub/quick_template_renderer.py": "e10c54095f6b8bb5e0332511879b5aafa6e0fddd03afd7a54435a0f15422863b",
+    "storyboard_renderer.py": "4e39385c85b217ab48fa47707829eef2ee918cd0f2f5ca5ad1b7a23d92157f20"
+  },
+  "audio_source": {
+    "sample_rate": 48000,
+    "samples": 432000,
+    "method": "Original three-note additive chords, 110ms attack, 1.2s exponential decay, 1.1s global release",
+    "provider": null
+  },
+  "font_assets": {
+    "fonts/BarlowCondensed-Medium.ttf": "27d58d15cead6f7679ec21d7dd23852f22f63babe80540ca2bb45e7dd7a22ddb",
+    "fonts/Merriweather-VariableFont_opsz,wdth,wght.ttf": "74f80c64c921efa4557be52e76608b25a36cb7ee8e9aaf1ec505deb408efe6a5"
+  },
+  "tool_versions": {
+    "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+    "ffprobe": "ffprobe version 6.1.1-3ubuntu5 Copyright (c) 2007-2023 the FFmpeg developers"
+  },
+  "limits": {
+    "ffmpeg_threads": 1,
+    "sequential_profiles": true,
+    "total_render_timeout_s": 600,
+    "stage_timeout_s": 180
+  },
+  "elapsed_s": 76.734,
+  "generation_command": ".venv-test/bin/python scripts/render_quick_template_demos.py generate --variant contrast-v4 --profile service-rhythm",
+  "files": {
+    "candidate.mp4": "96ac8766e3da179900e120d46dc2df89a2944655527a286b42f84c3206f76196",
+    "contact-sheet.jpg": "8cc3d80d5b1c174d89c2960e4e7857f4bb0483903a7d911c7c6bf2431d619d29",
+    "plan.json": "6efb6cf75fb61dded94e102e25e25372cfe0ad01c644a2a13b4e61582030621c",
+    "project.json": "ea780995d8d7724815dced71f7303e314f04085f2fdb7c0af919528a99e6b2c2",
+    "rights.json": "eade47a5ad913ef90bd2780912977228b2c46136282fda3045909bf95c84387e",
+    "sources/motif.wav": "60245d34976ef94babe9acb5fedf4bbbb2f3427356805337dcacb499bec99624",
+    "sources/moving.mp4": "fc0b3892257d8be77d91b24effc6438fbe658522553509c1e18e3ea2da02a2b5",
+    "sources/scene0.png": "bedb2c006dffc37c153e6070b800ccaa7a29d0af8dea15e781713ec18a728422",
+    "sources/scene2.png": "bedb2c006dffc37c153e6070b800ccaa7a29d0af8dea15e781713ec18a728422",
+    "thumbnail.png": "30469f275530148500ac664257485b135a798d2d2be197931140a9a287f003a5"
+  },
+  "limitations": [
+    "Baked source text cannot be removed by renderer; no OCR/removal",
+    "Windows, human listening and aesthetic approval pending",
+    "Code hashes bind listed files only, not transitive runtime dependencies"
+  ]
+}
