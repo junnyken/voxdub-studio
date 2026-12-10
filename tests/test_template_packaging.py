@@ -51,14 +51,25 @@ def test_candidate_failure_reports_actual_exception():
 
 def test_uat_candidate_is_retained_without_public_release():
     source = (ROOT / '.github/workflows/release.yml').read_text()
-    block = source.split('- name: Giữ candidate Windows cho UAT', 1)[1].split('- name: Publish GitHub Release', 1)[0]
-    assert "success() && !startsWith(github.ref, 'refs/tags/v')" in block
+    import re
+    # Bound each step independently: later evidence uploads have different policy.
+    steps = re.split(r'^      - name: ', source, flags=re.MULTILINE)[1:]
+    block, = [step for step in steps if step.startswith('Giữ candidate Windows cho UAT')]
+    assert "if: success() && !startsWith(github.ref, 'refs/tags/v')" in block
+    assert 'uses: actions/upload-artifact@v4' in block
     assert 'windows-uat-candidate-${{ github.sha }}' in block
-    assert 'path: VoxDub-Studio-*-win64.zip' in block
+    # Accept scalar/block-scalar paths and check entries rather than YAML layout.
+    path = re.search(r'^          path: ([^\n]*)(?:\n((?:            [^\n]*\n)*))',
+                     block, re.MULTILINE)
+    assert path is not None
+    paths = (path[2] if path[1].strip() in ('|', '>') else path[1]).split()
+    assert {'VoxDub-Studio-*-win64.zip', 'VoxDub-Studio-*-win64.zip.sha256'} <= set(paths)
     assert 'if-no-files-found: error' in block
     assert 'retention-days: 7' in block
-    publish = source.split('- name: Publish GitHub Release', 1)[1]
+    assert 'softprops/action-gh-release' not in block
+    publish, = [step for step in steps if step.startswith('Publish GitHub Release')]
     assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+    assert 'uses: softprops/action-gh-release@v2' in publish
 
 
 def test_native_page_is_reachable_without_sidebar_growth():

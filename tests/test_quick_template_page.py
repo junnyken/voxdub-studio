@@ -645,7 +645,18 @@ def test_ai_explicit_quote_consent_exact_cap_and_unknown(ai_ui, app):
     assert 'Chưa xác định' in panel.ai_status.text() and '0 Vox' not in panel.ai_status.text()
     panel._ai_execute(); assert len(calls) == 2
     panel._ai_quote_request(); assert len(calls) == 2  # preserve outstanding evidence
-    assert panel._ai_path().stat().st_mode & 0o077 == 0
+    recovery = panel._ai_path()
+    if os.name == 'nt':
+        from tests.test_guided_script_jobs import assert_windows_directory_acl
+        # A non-null inherited DACL is not a user-only access guarantee.
+        local_appdata = Path(os.environ['LOCALAPPDATA']).resolve()
+        default_recovery = ui.QuickTemplatePanel._ai_path(panel).resolve()
+        assert default_recovery.is_relative_to(local_appdata)
+        assert default_recovery.parts[-2:] == ('quick-ai', 'latest.json')
+        assert_windows_directory_acl(recovery.parent)
+        assert_windows_directory_acl(recovery)
+    else:
+        assert recovery.stat().st_mode & 0o077 == 0
     assert 'token' not in panel._ai_path().read_text()
     panel._ai_status_request(); drain_ai(app, panel)
     assert calls[-1][0].endswith('quick-suggestion-status')
