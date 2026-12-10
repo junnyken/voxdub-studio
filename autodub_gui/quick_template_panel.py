@@ -277,27 +277,50 @@ def create_session(model):
     if not 1 <= len(model['items']) <= 8:
         raise ValueError(C.LIMIT)
     paths = [Path(e['path']).absolute() for e in entries]
-    root = Path(os.path.commonpath([str(p.parent) for p in paths]))
-    assets, media, edits = {}, [], {}
-    for index, (entry, path) in enumerate(zip(entries, paths)):
-        key = f'asset{index}'
-        kind = KINDS.get(path.suffix.lower())
-        if not kind or (index < len(model['items']) and kind == 'voice'):
-            raise ValueError(C.LIMIT)
-        d = entry['declaration']
-        if not d.get('consent') or d.get('ai_origin') or any(not d.get(k, '').strip() for k in ('source', 'owner', 'license')):
-            raise ValueError(f'{C.DECLARATION} · Tệp {index + 1}: {path.name}')
-        binding = life._transfer(path)
-        assets[key] = dict(path=path.relative_to(root).as_posix(), kind=kind,
-                           declaration=entry['declaration'], **binding)
-        if index < len(model['items']):
-            media.append(key)
-            edits[key] = entry['edit']
-    p = dict(schema_version='voxdub.quick-project.v1', revision=model['revision'],
-             profile=dict(id=model['profile'], version=1, sha256=qt.PROFILE_HASHES[model['profile']]),
-             assets=assets, media=media, edits=edits, text=model['text'], brand={},
-             audio=dict(mode='wav', asset=f'asset{len(entries)-1}') if model['wav'] else dict(mode='none'))
-    return life.QuickTemplateProject.create(p, asset_root=root)
+    # Explicit selections may span Windows drives. Keep containment confined
+    # to verified copies under one canonical app-owned staging root.
+    root = Path(tempfile.mkdtemp(prefix='voxdub-quick-import-')).resolve(strict=True)
+    identity = life._directory_stamp(root)
+    owned = []
+    session = None
+    try:
+        sources = [life._path(path) for path in paths]
+        life._reserve(root, sum(life._regular(path).st_size for path in sources))
+        assets, media, edits = {}, [], {}
+        for index, (entry, path) in enumerate(zip(entries, sources)):
+            key = f'asset{index}'
+            kind = KINDS.get(path.suffix.lower())
+            if not kind or (index < len(model['items']) and kind == 'voice'):
+                raise ValueError(C.LIMIT)
+            d = entry['declaration']
+            if not d.get('consent') or d.get('ai_origin') or any(not d.get(k, '').strip() for k in ('source', 'owner', 'license')):
+                raise ValueError(f'{C.DECLARATION} · Tệp {index + 1}: {path.name}')
+            name = key + path.suffix.lower()
+            life._same_directory(root, identity)
+            binding = life._transfer(path, root / name,
+                                     on_create=lambda target: life._register(target, owned))
+            assets[key] = dict(path=name, kind=kind,
+                               declaration=entry['declaration'], **binding)
+            if index < len(model['items']):
+                media.append(key)
+                edits[key] = entry['edit']
+        p = dict(schema_version='voxdub.quick-project.v1', revision=model['revision'],
+                 profile=dict(id=model['profile'], version=1, sha256=qt.PROFILE_HASHES[model['profile']]),
+                 assets=assets, media=media, edits=edits, text=model['text'], brand={},
+                 audio=dict(mode='wav', asset=f'asset{len(entries)-1}') if model['wav'] else dict(mode='none'))
+        session = life.QuickTemplateProject.create(p, asset_root=root)
+        # Retain original selections for lifecycle export alias protection.
+        session._sources.extend(sources)
+    finally:
+        try:
+            life._same_directory(root, identity)
+            life._remove_registered(owned)
+            root.rmdir()
+        except BaseException:
+            if session is not None:
+                session.cleanup()
+            raise
+    return session
 
 
 class QuickTemplatePanel(QWidget):

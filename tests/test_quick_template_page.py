@@ -468,3 +468,123 @@ def test_large_font_stacked_form_keyboard_bounds(panel, app, width, height, styl
         assert checkbox.label.height() >= checkbox.label.heightForWidth(checkbox.label.width())
     assert panel.duration.maximum() == 1800
     assert panel.trim.maximum() == 100000000
+
+
+@pytest.fixture
+def disjoint_import(tmp_path, monkeypatch):
+    """Real separate source directories, same basenames, explicit fixture rights."""
+    import wave
+    from PIL import Image
+    image = tmp_path / 'pictures' / 'selected.png'
+    wav = tmp_path / 'audio' / 'selected.wav'
+    image.parent.mkdir(); wav.parent.mkdir()
+    Image.new('RGB', (64, 64), 'navy').save(image)
+    with wave.open(str(wav), 'wb') as stream:
+        stream.setnchannels(1); stream.setsampwidth(2); stream.setframerate(48000)
+        stream.writeframes(b'\0\0' * 48000)
+    declaration = dict(source='Locally generated test fixture', owner='Fixture author',
+                       license='Test use permitted', consent=True, ai_origin=False)
+    model = dict(profile='product-clean', revision=0, text=dict(headline='', cta=''),
+                 items=[dict(path=str(image), declaration=declaration.copy(),
+                             edit=dict(duration_frames=30))],
+                 wav=dict(path=str(wav), declaration=declaration.copy(), edit={}))
+    roots = []
+    original = ui.tempfile.mkdtemp
+    def tracked(*args, **kwargs):
+        name = original(*args, **kwargs)
+        if kwargs.get('prefix') == 'voxdub-quick-import-':
+            roots.append(Path(name).resolve(strict=True))
+        return name
+    monkeypatch.setattr(ui.tempfile, 'mkdtemp', tracked)
+    yield model, image, wav, roots
+    assert roots and all(not root.exists() for root in roots)
+
+
+def test_disjoint_image_wav_save_and_render(disjoint_import, tmp_path):
+    import shutil
+    model, image, wav, roots = disjoint_import
+    originals = [path.read_bytes() for path in (image, wav)]
+    session = ui.create_session(model)
+    private = session.asset_root
+    try:
+        assert all(not root.exists() for root in roots)
+        assert image in session._sources and wav in session._sources
+        assert session.project['audio'] == dict(mode='wav', asset='asset1')
+        assert all(Path(a['path']).parent == Path('.') for a in session.project['assets'].values())
+        saved = session.save_as(tmp_path / 'snapshot')
+        loaded = ui.life.QuickTemplateProject.load(saved)
+        try:
+            assert loaded.project == session.project
+        finally:
+            loaded.cleanup()
+        reserve = sum(a['size'] for a in session.project['assets'].values()) + 30 * 200000 + 288*1024*1024
+        if shutil.disk_usage(private).free < reserve:
+            pytest.skip('Real disjoint image/WAV import + save/load passed; render disk reserve unavailable')
+        assert session.render()['result']['output']
+    finally:
+        session.cleanup()
+        assert not private.exists()
+        assert [path.read_bytes() for path in (image, wav)] == originals
+
+
+def test_portable_controlled_windows_crossdrive_import(disjoint_import, monkeypatch):
+    """Portable controlled regression, NOT native Windows C:/D: filesystem evidence.
+
+    ntpath demonstrates the old failure; real local sources exercise the import
+    with commonpath forbidden, without emulating Windows security/path checks.
+    """
+    import ntpath
+    with pytest.raises(ValueError):
+        ntpath.commonpath([r'C:\pictures', r'D:\audio'])
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Selected files must not require a common drive/root')
+    monkeypatch.setattr(ui.os.path, 'commonpath', forbidden)
+    model, image, wav, roots = disjoint_import
+    session = ui.create_session(model)
+    try:
+        assert image in session._sources and wav in session._sources
+    finally:
+        session.cleanup()
+
+
+@pytest.mark.parametrize('failure', ['partial_copy', 'private_import', 'disk', 'rights', 'symlink', 'hardlink'])
+def test_import_staging_failure_preserves_sources(disjoint_import, monkeypatch, tmp_path, failure):
+    model, image, wav, roots = disjoint_import
+    originals = [path.read_bytes() for path in (image, wav)]
+    if failure == 'partial_copy':
+        transfer = ui.life._transfer
+        def fail(source, target=None, **kwargs):
+            if target is not None:
+                with Path(target).open('xb') as stream:
+                    kwargs['on_create'](Path(target))
+                    stream.write(b'partial')
+                raise ValueError('injected partial copy')
+            return transfer(source, target, **kwargs)
+        monkeypatch.setattr(ui.life, '_transfer', fail)
+    elif failure == 'private_import':
+        def fail(*args, **kwargs):
+            raise ValueError('injected private import')
+        monkeypatch.setattr(ui.life.QuickTemplateProject, '_compile', fail)
+    elif failure == 'disk':
+        def fail(*args):
+            raise ValueError('injected disk reserve')
+        monkeypatch.setattr(ui.life, '_reserve', fail)
+    elif failure == 'rights':
+        model['wav']['declaration']['consent'] = False
+    else:
+        alias = tmp_path / 'alias.png'
+        try:
+            if failure == 'symlink':
+                alias.symlink_to(image)
+            else:
+                os.link(image, alias)
+        except OSError as exc:
+            # No staging was attempted on hosts without link support.
+            roots.append(tmp_path / 'not-created')
+            pytest.skip(f'Host cannot create fixture link: {exc}')
+        model['items'][0]['path'] = str(alias)
+    expected = ui.tm.TemplateMediaError if failure == 'symlink' else ValueError
+    with pytest.raises(expected):
+        ui.create_session(model)
+    assert [path.read_bytes() for path in (image, wav)] == originals
+    assert all(not root.exists() for root in roots)
