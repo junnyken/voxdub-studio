@@ -684,7 +684,7 @@ class QuickTemplatePanel(QWidget):
                 quote_sha256=qai.digest(self._ai['quote']), accepted=True)
             # Save BEFORE sending: crash recovery can only look up this job.
             self._ai_save()
-        except Exception:
+        except Exception:  # Consent persistence failure is shown as AI_STORAGE; never dispatch without its durable record.
             self._ai_revision = None
             self.ai_status.setText(C.AI_STORAGE); return
         evidence = copy.deepcopy(self._ai)
