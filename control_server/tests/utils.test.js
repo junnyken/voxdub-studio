@@ -86,7 +86,9 @@ test('mã hóa API key: sửa một byte trong DB thì giải mã thất bại',
   const { encrypt, decrypt } = require('../src/utils/crypto')
   const enc = encrypt('sk-secret')
   const [iv, tag, data] = enc.split(':')
-  const tampered = `${iv}:${tag}:${data.slice(0, -2)}00`
+  const changed = Buffer.from(data, 'hex')
+  changed[changed.length - 1] ^= 1 // Always mutate, including when the last byte is 00.
+  const tampered = `${iv}:${tag}:${changed.toString('hex')}`
   assert.throws(() => decrypt(tampered))
 })
 
