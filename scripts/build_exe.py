@@ -18,8 +18,9 @@ Các bước:
   4. Smoke test: chạy VoxDub.exe với AUTODUB_SMOKE=1, đọc
      smoke_test_result.json, in kết quả từng mục.
 
-Bản phân phối KHÔNG chứa: model, các venv phụ, ffmpeg — người dùng
-cài theo HUONG_DAN_CAI_DAT.md.
+Bản dựng local KHÔNG chứa model, các venv phụ hay ffmpeg. Workflow phát
+hành chính thức bổ sung FFmpeg/ffprobe thật bằng package_release_ffmpeg.ps1
+trước cổng frozen QUICK và nén ZIP.
 """
 from __future__ import annotations
 

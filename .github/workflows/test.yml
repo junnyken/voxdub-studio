@@ -385,7 +385,7 @@ jobs:
           # mã cũ nhiều ngày mà không cách nào phát hiện từ xa.
           python3 scripts/trien_khai_vibehost.py \
             --du-an cmsxh07sy039q0i5fpxpal7mv --ten voxdub-dub-worker \
-            --suc-khoe https://voxdub-dub-worker.cmc-1.vibenode.matbao.ai/health \
+            --suc-khoe https://voxdub-dub-worker.vibe1.tinhgon.xyz/health \
             --nhanh-deploy deploy/vays-dub-worker \
             --sha-nhanh ${{ needs.sinh-nhanh-deploy.outputs.sha_worker }} \
             --sha-nguon ${{ github.sha }}
@@ -491,4 +491,4 @@ jobs:
           python3 scripts/kiem_prod_theo_main.py \
             --sha-main ${{ github.sha }} \
             --app https://voxdub-app.vibe1.tinhgon.xyz/health \
-            --worker https://voxdub-dub-worker.cmc-1.vibenode.matbao.ai/health
+            --worker https://voxdub-dub-worker.vibe1.tinhgon.xyz/health
