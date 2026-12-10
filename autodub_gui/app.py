@@ -8,6 +8,24 @@ from __future__ import annotations
 import os
 import sys
 
+# Windowed frozen builds have no Python console. The runner owns this path.
+_SMOKE_TRACE = None
+if os.environ.get("AUTODUB_SMOKE") == "1" and os.environ.get("AUTODUB_SMOKE_TRACE"):
+    import faulthandler
+    _SMOKE_TRACE = open(os.environ["AUTODUB_SMOKE_TRACE"], "w", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = _SMOKE_TRACE
+    faulthandler.enable(file=_SMOKE_TRACE)
+    faulthandler.dump_traceback_later(45, repeat=True, file=_SMOKE_TRACE)
+
+
+def _smoke_stage(stage: str) -> None:
+    if _SMOKE_TRACE is not None:
+        import time
+        print(f"{time.monotonic():.3f} {stage}", file=_SMOKE_TRACE, flush=True)
+
+
+_smoke_stage("app-import; smoke=" + repr(os.environ.get("AUTODUB_SMOKE")))
+
 # Offline packaged QUICK smoke must exit before GUI/config/model imports.
 if "--tu-kiem-quick-template" in sys.argv[1:]:
     from autodub_gui.tu_kiem_quick_template import chay as _quick_smoke
@@ -15,8 +33,10 @@ if "--tu-kiem-quick-template" in sys.argv[1:]:
 
 from autodub_gui import _frozen
 
+_smoke_stage("frozen-init")
 _frozen.init()  # phải chạy trước mọi thứ khác: PATH, PLAYWRIGHT_BROWSERS_PATH, chdir
 
+_smoke_stage("qt-import")
 from PySide6.QtCore import QEvent, QObject, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QIcon, QKeyEvent
 from PySide6.QtWidgets import (
@@ -804,8 +824,10 @@ def _smoke_report(window: MainWindow) -> int:
     from autodub.utils import app_root
 
     for row in (*(p[0] for p in PAGES), ROW_EDITOR, ROW_EDITOR_LAUNCHER):
+        _smoke_stage(f"page:{row}")
         window._ensure_page(row)
 
+    _smoke_stage("settings-and-voices")
     settings = Settings.load(override=True)
     from autodub.speech.tts.voices import catalog
 
@@ -840,8 +862,11 @@ def _smoke_report(window: MainWindow) -> int:
         # một câu lỗi nào (bug 22/8/2026) — nên nó là mục PHẢI đạt.
         "api_url_nhung": _co_nhung_dia_chi(),
     }
+    _smoke_stage("_probe_optional_imports")
     _probe_optional_imports(checks)
+    _smoke_stage("_probe_video_playback")
     _probe_video_playback(checks, settings)
+    _smoke_stage("_probe_env_file")
     _probe_env_file(checks)
 
     # faster_whisper/ctranslate2 bị autodub.spec CỐ Ý loại khỏi bản đóng gói
@@ -1043,6 +1068,7 @@ def main() -> int:
             pass  # Windows quá cũ — taskbar dùng icon mặc định, không sao
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    _smoke_stage("qapplication")
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
@@ -1094,7 +1120,9 @@ def main() -> int:
     from autodub.ffmpeg_deps import vao_duong_ffmpeg
     vao_duong_ffmpeg()
 
+    _smoke_stage("settings-load")
     settings = Settings.load()
+    _smoke_stage("main-window; smoke=" + repr(os.environ.get("AUTODUB_SMOKE")))
     window = MainWindow()      # phím tắt được cửa sổ tự đăng ký khi dựng
     window.show()
 
@@ -1104,6 +1132,7 @@ def main() -> int:
         from autodub_gui.voice_setup_dialog import VoiceSetupDialog
         VoiceSetupDialog.ensure_voices(settings, window)
 
+    _smoke_stage("startup-watch")
     startup_timer = _install_startup_watch(window)
 
     if os.environ.get("AUTODUB_SMOKE") == "1":
@@ -1123,7 +1152,9 @@ def main() -> int:
                 app.quit()
 
         QTimer.singleShot(_SMOKE_DELAY_MS, _run_smoke)
+        _smoke_stage("smoke-event-loop")
         app.exec()
+        _smoke_stage(f"smoke-exit:{result['code']}")
         return result["code"]
 
     return app.exec()
