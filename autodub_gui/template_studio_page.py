@@ -734,15 +734,22 @@ class TemplateStudioPage(QWidget):
     @Slot()
     def shutdown(self):
         self._closing = True
-        self.quick_panel.shutdown()
+        stage = getattr(self, '_smoke_shutdown_stage', lambda _message: None)
+
+        def dispose(name, operation):
+            stage(f'shutdown-begin:TemplateStudioPage.{name}')
+            operation()
+            stage(f'shutdown-end:TemplateStudioPage.{name}')
+
+        dispose('quick_panel.shutdown', self.quick_panel.shutdown)
         if self._script_review_panel:
-            self._script_review_panel.shutdown()
+            dispose('script_review.shutdown', self._script_review_panel.shutdown)
         if self._guided_wizard:
-            self._guided_wizard.shutdown()
+            dispose('guided_wizard.shutdown', self._guided_wizard.shutdown)
         if self.player:
-            self.player.stop()
+            dispose('player.stop', self.player.stop)
         if self._worker:
-            self._worker.wait()
+            dispose('worker.wait', self._worker.wait)
 
     def closeEvent(self, event):
         if self.defer_close():

@@ -18,8 +18,9 @@ Các bước:
   4. Smoke test: chạy VoxDub.exe với AUTODUB_SMOKE=1, đọc
      smoke_test_result.json, in kết quả từng mục.
 
-Bản phân phối KHÔNG chứa: model, các venv phụ, ffmpeg — người dùng
-cài theo HUONG_DAN_CAI_DAT.md.
+Bản dựng local KHÔNG chứa model, các venv phụ hay ffmpeg. Workflow phát
+hành chính thức bổ sung FFmpeg/ffprobe thật bằng package_release_ffmpeg.ps1
+trước cổng frozen QUICK và nén ZIP.
 """
 from __future__ import annotations
 
@@ -382,11 +383,49 @@ def step_smoke_test() -> bool:
     if os.path.isfile(result_json):
         os.remove(result_json)
 
-    env = dict(os.environ, AUTODUB_SMOKE="1")
-    # QT_QPA_PLATFORM=offscreen nếu chạy trên máy không có màn hình:
-    # env["QT_QPA_PLATFORM"] = "offscreen"
-    proc = subprocess.run([os.path.join(DIST_DIR, "VoxDub.exe")], env=env,
-                          cwd=DIST_DIR, timeout=180)
+    from pathlib import Path
+    evidence = Path(PROJECT_ROOT) / "release-evidence" / "startup-smoke"
+    evidence.mkdir(parents=True, exist_ok=True)
+    for name in ("startup.log", "result.json", "cleanup.log"):
+        (evidence / name).unlink(missing_ok=True)
+    env = dict(os.environ, AUTODUB_SMOKE="1",
+               AUTODUB_SMOKE_TRACE=str((evidence / "startup.log").resolve()))
+    status = {"ok": False, "timed_out": False, "timeout_seconds": 180}
+    started = time.monotonic()
+    try:
+        with (evidence / "stdout.log").open("wb") as out, (evidence / "stderr.log").open("wb") as err:
+            proc = subprocess.Popen([os.path.join(DIST_DIR, "VoxDub.exe")], env=env,
+                                    cwd=DIST_DIR, stdout=out, stderr=err,
+                                    start_new_session=os.name != "nt")
+            status["pid"] = proc.pid
+            try:
+                proc.wait(timeout=180)
+            except subprocess.TimeoutExpired:
+                status["timed_out"] = True
+                # Kill the owned tree before reaping its root, never by image name.
+                if os.name == "nt":
+                    with (evidence / "cleanup.log").open("wb") as cleanup:
+                        subprocess.run(["taskkill.exe", "/PID", str(proc.pid), "/T", "/F"],
+                                       stdout=cleanup, stderr=cleanup, timeout=20, check=True)
+                else:
+                    import signal
+                    os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait(timeout=10)
+                log("!! startup smoke timed out; see release-evidence/startup-smoke")
+                return False
+            status["exit_code"] = proc.returncode
+    except Exception as exc:
+        status["error"] = repr(exc)
+        log(f"!! startup smoke runner failed: {exc}")
+        return False
+    finally:
+        status["elapsed_seconds"] = round(time.monotonic() - started, 3)
+        if os.path.isfile(result_json):
+            shutil.copyfile(result_json, evidence / "result.json")
+        stray = os.path.join(DIST_DIR, ".env")
+        if os.path.isfile(stray):
+            os.remove(stray)
+        (evidence / "status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
 
     if not os.path.isfile(result_json):
         log("!! exe không ghi smoke_test_result.json — khởi động thất bại?")
@@ -413,11 +452,8 @@ def step_smoke_test() -> bool:
             "sẽ chạy ngoại tuyến. Đặt VOXDUB_API_URL rồi dựng lại.")
         ok = False
     os.remove(result_json)
-    # Bài kiểm tra ghi .env đã tạo file .env trong dist — dọn đi để bản
-    # phân phối sạch (người dùng tự tạo qua tab Cài đặt).
-    stray = os.path.join(DIST_DIR, ".env")
-    if os.path.isfile(stray):
-        os.remove(stray)
+    status["ok"] = ok
+    (evidence / "status.json").write_text(json.dumps(status, indent=2), encoding="utf-8")
     log("SMOKE TEST PASS" if ok else "SMOKE TEST FAIL")
     return ok
 

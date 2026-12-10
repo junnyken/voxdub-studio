@@ -262,3 +262,129 @@ def test_compiler_failure_is_atomic(case):
     with pytest.raises(ts.TemplateStudioError):
         ai.apply_quick_suggestions(p, r, response, ['order'], 0, asset_root=root)
     assert ai.digest(p) == original
+
+
+@pytest.fixture
+def production_case(case, monkeypatch):
+    import time
+    from autodub import saas_client
+    p = case[0]
+    r = ai.build_request(p, user_id='a' * 64, kinds=['text', 'order'])
+    q = dict(quoteId='server-quote', task=ai.TASK, user_id=r['user_id'],
+             input_sha256=r['input_sha256'], scope_sha256=r['scope_sha256'], kinds=r['kinds'],
+             priceVox=7, maxChargeVox=7, expiresAt=int(time.time()) + 300)
+    c = dict(consentId='consent-production', jobId='job-production', accepted=True, quote_sha256=ai.digest(q))
+    response = dict(base_revision=r['base_revision'], base_project_sha256=r['base_project_sha256'],
+                    input_sha256=r['input_sha256'], suggestions=[], usage_status='completed', creditCharged=7)
+    receipt = dict(status='completed', jobId=c['jobId'], quoteId=q['quoteId'], consentId=c['consentId'],
+                   quote_sha256=c['quote_sha256'], input_sha256=r['input_sha256'], scope_sha256=r['scope_sha256'],
+                   kinds=r['kinds'], priceVox=7, maxChargeVox=7, reservedVox=7, creditCharged=7,
+                   usage_status='completed', response=response)
+    monkeypatch.setattr(saas_client, 'is_configured', lambda: True)
+    ai._sent_jobs.clear()
+    return p, r, q, c, receipt
+
+
+def test_production_separate_quote_no_execution_and_explicit_consent(production_case, monkeypatch):
+    from autodub import saas_client
+    p, r, q, c, receipt = production_case
+    calls = []
+    class Client:
+        def _request(self, method, path, **kwargs):
+            calls.append((method, path, kwargs))
+            assert kwargs['_retry_auth'] is False
+            return deepcopy(q if path.endswith('quick-suggestion-quotes') else receipt)
+    monkeypatch.setattr(saas_client, 'get_client', lambda: Client())
+    assert ai.request_quick_quote(p, r) == q
+    assert len(calls) == 1
+    declined = dict(c, accepted=False)
+    with pytest.raises(ai.SuggestionError):
+        ai.suggest_quick_changes(p, r, declined, quote=q)
+    assert len(calls) == 1
+    result = ai.suggest_quick_changes(p, r, c, quote=q)
+    assert result == receipt and result['response']['creditCharged'] == 7
+    assert calls[-1][2]['json_body'] == dict(request=r, quoteId=q['quoteId'], consent=c)
+    with pytest.raises(ai.SuggestionError, match='already sent'):
+        ai.suggest_quick_changes(p, r, c, quote=q)
+    assert len(calls) == 2
+    assert ai.lookup_quick_status(p, r, q, c) == receipt
+    assert calls[-1][1].endswith('quick-suggestion-status')
+
+
+def test_production_timeout_preserves_quote_consent_no_retry(production_case, monkeypatch):
+    from autodub import saas_client
+    p, r, q, c, receipt = production_case
+    original = deepcopy(p)
+    calls = []
+    class Client:
+        def _request(self, method, path, **kwargs):
+            calls.append(path)
+            raise TimeoutError('private input or token must not escape')
+    monkeypatch.setattr(saas_client, 'get_client', lambda: Client())
+    result = ai.suggest_quick_changes(p, r, c, quote=q)
+    assert result == dict(status='usage_unknown', usage_status='unknown', creditCharged=None,
+                          quote=q, consent=c, input_sha256=r['input_sha256'])
+    assert p == original and len(calls) == 1
+    with pytest.raises(ai.SuggestionError):
+        ai.suggest_quick_changes(p, r, c, quote=q)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize('field,value', [('creditCharged', 0), ('maxChargeVox', 8),
+    ('reservedVox', True), ('consentId', 'another'), ('status', 'fake'), ('input_sha256', '0' * 64)])
+def test_production_malformed_receipt_remains_unknown(production_case, monkeypatch, field, value):
+    from autodub import saas_client
+    p, r, q, c, receipt = production_case
+    receipt[field] = value
+    class Client:
+        def _request(self, *args, **kwargs):
+            return receipt
+    monkeypatch.setattr(saas_client, 'get_client', lambda: Client())
+    result = ai.suggest_quick_changes(p, r, c, quote=q)
+    assert result['status'] == 'usage_unknown' and result['creditCharged'] is None
+    with pytest.raises(ai.SuggestionError):
+        ai.lookup_quick_status(p, r, q, c)
+
+
+def test_production_local_off_no_transport_and_crop_no_upload(production_case, monkeypatch):
+    from autodub import saas_client
+    p, r, q, c, receipt = production_case
+    monkeypatch.setattr(saas_client, 'get_client', lambda: pytest.fail('must not transport'))
+    monkeypatch.setattr(saas_client, 'is_configured', lambda: False)
+    with pytest.raises(ai.SuggestionError):
+        ai.request_quick_quote(p, r)
+    with pytest.raises(ai.SuggestionError):
+        ai.suggest_quick_changes(p, r, c, quote=q)
+    assert not ai._sent_jobs
+    crop = ai.build_request(p, user_id=r['user_id'], kinds=['crop'])
+    with pytest.raises(ai.SuggestionError, match='crop unavailable'):
+        ai.request_quick_quote(p, crop)
+
+
+def test_production_status_expired_quote_and_unknown_charge(production_case, monkeypatch):
+    from autodub import saas_client
+    p, r, q, c, receipt = production_case
+    q['expiresAt'] = 1
+    c['quote_sha256'] = ai.digest(q)
+    receipt.update(status='usage_unknown', usage_status='unknown', creditCharged=None,
+                   response=None, quote_sha256=c['quote_sha256'])
+    class Client:
+        def _request(self, method, path, **kwargs):
+            assert path.endswith('quick-suggestion-status')
+            return receipt
+    monkeypatch.setattr(saas_client, 'get_client', lambda: Client())
+    with pytest.raises(ai.SuggestionError, match='expired'):
+        ai.suggest_quick_changes(p, r, c, quote=q)
+    assert ai.lookup_quick_status(p, r, q, c) == receipt
+
+
+def test_production_named_predispatch_quota_preserved(production_case, monkeypatch):
+    from autodub import saas_client
+    p, r, q, c, receipt = production_case
+    class Client:
+        def _request(self, *args, **kwargs):
+            raise saas_client.SaasError('quota', code='QUICK_QUOTA_EXCEEDED', status=429)
+    monkeypatch.setattr(saas_client, 'get_client', lambda: Client())
+    result = ai.suggest_quick_changes(p, r, c, quote=q)
+    assert result == dict(status='quota', code='QUICK_QUOTA_EXCEEDED', usage_status='not_sent',
+                          creditCharged=0, quote=q, consent=c)

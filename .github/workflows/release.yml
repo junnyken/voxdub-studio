@@ -18,6 +18,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate desktop version and release tag
+        id: version
+        shell: python
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
+        run: |
+          import os, pathlib, re
+          source = pathlib.Path('autodub_gui/app.py').read_text(encoding='utf-8')
+          version = re.search(r'^APP_VERSION = "(\d+\.\d+\.\d+)"', source, re.M).group(1)
+          tag = 'v' + version
+          if os.environ['RELEASE_REF'].startswith('refs/tags/'):
+              assert os.environ['RELEASE_REF_NAME'] == tag, 'Release tag must match APP_VERSION'
+          assert pathlib.Path('docs/PHAT-HANH_' + tag + '.md').is_file()
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
+              out.write('tag=' + tag + '\n')
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -37,29 +54,29 @@ jobs:
       - name: Build (PyInstaller onedir + lắp ráp + smoke test)
         env:
           VOXDUB_API_URL: https://voxdub-app.vibe1.tinhgon.xyz
-        run: python scripts/build_exe.py
+        run: python scripts/build_exe.py --no-zip
+
+      - name: Provision actual FFmpeg binaries for distribution
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:ChocolateyInstall/lib/ffmpeg/tools")) {
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          ./scripts/package_release_ffmpeg.ps1
+
+      - name: Frozen QUICK smoke before packaging and publishing
+        timeout-minutes: 7
+        run: python scripts/verify_release_quick_smoke.py
 
       - name: Nén dist/VoxDub thành zip phân phối
         shell: pwsh
         run: |
-          $ver = "${{ github.ref_name }}"
+          $ver = "${{ steps.version.outputs.tag }}"
           Compress-Archive -Path dist/VoxDub/* -DestinationPath "VoxDub-Studio-$ver-win64.zip"
-
-      # mini-spec C45 — CỔNG KIỂM TRƯỚC KHI PHÁT HÀNH.
-      #
-      # Trước đây CI đóng gói xong là phát hành thẳng: không ai chạy thử cái vừa
-      # đóng gói. Điểm yếu số 1 của dự án (FEATURES §5.1) là không có máy Windows
-      # nào kiểm thử, nên chuỗi V73–V87 và C29–C43 đều do người dùng cuối phát
-      # hiện. Bước này chạy MỘT LƯỢT DUB THẬT trên chính runner Windows: đọc
-      # video, nghe bằng Whisper với "tự nhận ngôn ngữ", rồi dừng ở bước dịch
-      # tay (không gọi máy chủ, không tốn Vox). Hỏng thì KHÔNG phát hành.
-      - name: Bảo đảm có ffmpeg cho lượt chạy thật
-        shell: pwsh
-        run: |
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-            choco install ffmpeg -y --no-progress
-          }
-          ffmpeg -version | Select-Object -First 1
+          $hash = (Get-FileHash "VoxDub-Studio-$ver-win64.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  VoxDub-Studio-$ver-win64.zip" | Set-Content -Encoding ascii "VoxDub-Studio-$ver-win64.zip.sha256"
 
       # mini-spec C55 — chặng 2 của cổng kiểm cần giọng đọc THẬT.
       #
@@ -104,7 +121,7 @@ jobs:
       - name: I0-D + I0-F — cài mới sạch rồi dub bằng chính VoxDub.exe
         run: >
           python scripts/kiem_goi_phat_hanh.py --che-do sach
-          --zip "VoxDub-Studio-${{ github.ref_name }}-win64.zip"
+          --zip "VoxDub-Studio-${{ steps.version.outputs.tag }}-win64.zip"
           --goc-thu "${{ runner.temp }}/hop-goi"
           --bang-chung packaged-dub-evidence
           --sha "${{ github.sha }}" --timeout 2700
@@ -119,7 +136,8 @@ jobs:
       # đỏ ở giữa cổng nâng cấp rồi ngồi chẩn nhầm sang sản phẩm.
       #
       # ⚠️ NÂNG TAY MỖI LẦN PHÁT HÀNH: đặt đúng bản phát hành LIỀN TRƯỚC bản
-      # sắp cắt (nay là v3.17.21, phát hành 24/09).
+      # sắp cắt. v3.17.22 đã được main xác minh có ZIP phát hành 28/09/2026;
+      # đây là baseline nâng cấp cố định cho v3.17.23.
       #
       # Vì sao không tự động hoá: `latest` thì trong lượt push tag, GitHub
       # Release của CHÍNH bản đang dựng có thể đã tồn tại (lượt chạy lại, hoặc
@@ -135,14 +153,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >
-          python scripts/tai_goi_phat_hanh_cu.py --tag v3.17.21
+          python scripts/tai_goi_phat_hanh_cu.py --tag v3.17.22
           --ra "${{ runner.temp }}/ban-cu"
           --nguon "${{ runner.temp }}/ban-cu/nguon-ban-cu.json"
 
       - name: I0-E + I0-F — nâng cấp cạnh bản cũ rồi dub bằng chính VoxDub.exe
         run: >
           python scripts/kiem_goi_phat_hanh.py --che-do nang-cap
-          --zip "VoxDub-Studio-${{ github.ref_name }}-win64.zip"
+          --zip "VoxDub-Studio-${{ steps.version.outputs.tag }}-win64.zip"
           --zip-ban-cu "${{ steps.ban-cu.outputs.duong_dan }}"
           --nguon-ban-cu "${{ runner.temp }}/ban-cu/nguon-ban-cu.json"
           --goc-thu "${{ runner.temp }}/hop-goi"
@@ -152,7 +170,7 @@ jobs:
       - name: I0-E ca âm — khác thư mục cha · thiếu thành phần · cấu hình hỏng
         run: >
           python scripts/kiem_goi_phat_hanh.py --che-do am-tinh
-          --zip "VoxDub-Studio-${{ github.ref_name }}-win64.zip"
+          --zip "VoxDub-Studio-${{ steps.version.outputs.tag }}-win64.zip"
           --zip-ban-cu "${{ steps.ban-cu.outputs.duong_dan }}"
           --nguon-ban-cu "${{ runner.temp }}/ban-cu/nguon-ban-cu.json"
           --goc-thu "${{ runner.temp }}/hop-goi"
@@ -200,17 +218,49 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-uat-candidate-${{ github.sha }}
-          path: VoxDub-Studio-*-win64.zip
+          path: |
+            VoxDub-Studio-*-win64.zip
+            VoxDub-Studio-*-win64.zip.sha256
           if-no-files-found: error
           retention-days: 7
+
+      - name: Keep release hashes and frozen QUICK evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            release-evidence/
+            VoxDub-Studio-*.zip.sha256
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: VoxDub-Studio-*-win64.zip
+          files: |
+            VoxDub-Studio-*-win64.zip
+            VoxDub-Studio-*-win64.zip.sha256
           body_path: docs/PHAT-HANH_${{ github.ref_name }}.md
           generate_release_notes: true
+
+      - name: Verify published ZIP readback against candidate SHA256
+        if: startsWith(github.ref, 'refs/tags/v')
+        timeout-minutes: 5
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          $asset = "VoxDub-Studio-$env:RELEASE_TAG-win64.zip"
+          gh release download $env:RELEASE_TAG --pattern $asset --dir release-readback
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = (Get-FileHash $asset -Algorithm SHA256).Hash
+          $actual = (Get-FileHash "release-readback/$asset" -Algorithm SHA256).Hash
+          if ($actual -ne $expected) { throw 'Published asset differs from tested candidate; main must withdraw release' }
+          "Published SHA256 verified: $actual" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Dry-run (workflow_dispatch) — không publish
         if: "!startsWith(github.ref, 'refs/tags/v')"

@@ -23,6 +23,8 @@ const MODELS = [
   '../src/models/AuditLog',
   '../src/models/JobResult',
   '../src/models/CreditHold',
+  '../src/models/QuickSuggestionQuote',
+  '../src/models/QuickReservation',
   '../src/models/RenderJob',
 ]
 

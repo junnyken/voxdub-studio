@@ -59,7 +59,7 @@ if [ -n "${VIBEHOST_TOKEN:-}" ]; then
   if [ "$MUC_TIEU" = "all" ] || [ "$MUC_TIEU" = "worker" ]; then
     python3 scripts/trien_khai_vibehost.py \
       --du-an cmsxh07sy039q0i5fpxpal7mv --ten voxdub-dub-worker \
-      --suc-khoe https://voxdub-dub-worker.cmc-1.vibenode.matbao.ai/health
+      --suc-khoe https://voxdub-dub-worker.vibe1.tinhgon.xyz/health
   fi
 else
   echo "Xong phần mã — nhưng CHƯA lên prod: thiếu VIBEHOST_TOKEN."

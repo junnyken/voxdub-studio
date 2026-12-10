@@ -10,10 +10,16 @@
 > **§8 Những nhầm lẫn thường gặp** liệt kê các tiền đề sai mà những bản đề
 > xuất trước đã mắc phải — đọc trước khi viết đề xuất.
 >
-> Cập nhật: 2026-09-28 · phiên bản trong mã `3.17.22` — **chưa cắt tag, chưa
-> dựng `.exe`**; bản người dùng Windows đang cầm là `3.17.21`, đừng coi mã
-> trên `main` là thứ họ đang chạy (ghi chú phát hành:
-> `docs/PHAT-HANH_v3.17.22.md`). Máy chủ đã mang sẵn phần I8 cần
+> Cập nhật: 2026-12-10 · phiên bản trong mã `3.17.23` — **chưa phát hành**.
+> Bản phát hành gần nhất đã xác minh là `3.17.22`. Quick Studio đã có candidate
+> Windows/DPI và smoke đóng gói đạt; pipeline phát hành v3.17.23 đang kiểm lại
+> startup/clean/upgrade. AI text/order có code và test offline, chưa rollout/provider
+> pilot; không coi mã nhánh thử là tính năng production. Xem
+> `docs/PHAT-HANH_v3.17.23.md` và `docs/TEST_LOG.md`.
+>
+> Ghi chú lịch sử 28/09/2026 bên dưới giữ nguyên bối cảnh thời điểm đó:
+> `3.17.22` — khi đó chưa cắt tag/chưa dựng `.exe`; người dùng còn ở `3.17.21`.
+> Máy chủ thời điểm đó đã mang phần I8 cần
 > (`sanKhau` có từ I7 §B) và **đã deploy** — prod chạy `e4327d6`, nên bản
 > `.exe` 3.17.22 gọi được ngay.
 >

@@ -588,3 +588,315 @@ def test_import_staging_failure_preserves_sources(disjoint_import, monkeypatch, 
         ui.create_session(model)
     assert [path.read_bytes() for path in (image, wav)] == originals
     assert all(not root.exists() for root in roots)
+
+# QT4 UI uses the production client and validators; only HTTP transport is injected.
+def drain_ai(app, panel):
+    deadline = time.monotonic() + 15
+    while (panel.is_running() or panel._ai_worker) and time.monotonic() < deadline:
+        app.processEvents(); time.sleep(.01)
+    app.processEvents()
+    assert not panel.is_running() and not panel._ai_worker
+
+
+@pytest.fixture
+def ai_ui(panel, app, disjoint_import, monkeypatch, tmp_path):
+    model, image, wav, roots = disjoint_import
+    session = ui.create_session(model)
+    panel._session = session
+    panel._loaded((session.project, str(session.asset_root)))
+    panel.copy_consent.setChecked(True)
+    monkeypatch.setattr(panel, '_ai_path', lambda: tmp_path / 'private-ai/latest.json')
+    monkeypatch.setattr(ui.saas_client, 'is_configured', lambda: True)
+    calls = []
+    class Client:
+        device = {'fingerprint': 'authenticated-device'}
+        def _request(self, method, path, **kw):
+            assert method == 'POST' and kw['_retry_auth'] is False
+            calls.append((path, copy.deepcopy(kw['json_body']), threading.get_ident()))
+            if path.endswith('quick-suggestion-quotes'):
+                return dict(kw['json_body'], quoteId='quote', priceVox=7, maxChargeVox=7, expiresAt=int(time.time())+300)
+            evidence = panel._ai
+            request, quote, consent = (evidence[k] for k in ('request', 'quote', 'consent'))
+            if path.endswith('quick-suggestions'):
+                return dict(status='usage_unknown', jobId=consent['jobId'], quoteId=quote['quoteId'],
+                    consentId=consent['consentId'], quote_sha256=consent['quote_sha256'],
+                    input_sha256=request['input_sha256'], scope_sha256=request['scope_sha256'],
+                    kinds=request['kinds'], priceVox=7, maxChargeVox=7, reservedVox=7,
+                    creditCharged=None, usage_status='unknown', response=None)
+            return copy.deepcopy(evidence['receipt'])
+    monkeypatch.setattr(ui.saas_client, 'get_client', lambda: Client())
+    panel.ai_text.setChecked(True); panel.ai_order.setChecked(True)
+    yield panel, calls
+    drain_ai(app, panel)
+
+
+def test_ai_explicit_quote_consent_exact_cap_and_unknown(ai_ui, app):
+    panel, calls = ai_ui
+    panel._ai_execute(); assert not calls
+    panel._ai_quote_request(); drain_ai(app, panel)
+    assert len(calls) == 1 and calls[0][0].endswith('quick-suggestion-quotes')
+    assert '7 Vox' in panel.ai_status.text() and 'Unix' in panel.ai_status.text()
+    assert panel._ai['request']['user_id'] == 'authenticated-device'
+    assert panel.stack.isEnabled() and panel.headline.isEnabled()
+    panel._ai_execute(); assert len(calls) == 1
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    assert len(calls) == 2 and calls[1][2] != threading.get_ident()
+    assert panel._ai['receipt']['creditCharged'] is None
+    assert 'Chưa xác định' in panel.ai_status.text() and '0 Vox' not in panel.ai_status.text()
+    panel._ai_execute(); assert len(calls) == 2
+    panel._ai_quote_request(); assert len(calls) == 2  # preserve outstanding evidence
+    recovery = panel._ai_path()
+    if os.name == 'nt':
+        from tests.test_guided_script_jobs import assert_windows_directory_acl
+        # A non-null inherited DACL is not a user-only access guarantee.
+        local_appdata = Path(os.environ['LOCALAPPDATA']).resolve()
+        default_recovery = ui.QuickTemplatePanel._ai_path(panel).resolve()
+        assert default_recovery.is_relative_to(local_appdata)
+        assert default_recovery.parts[-2:] == ('quick-ai', 'latest.json')
+        assert_windows_directory_acl(recovery.parent)
+        assert_windows_directory_acl(recovery)
+    else:
+        assert recovery.stat().st_mode & 0o077 == 0
+    assert 'token' not in panel._ai_path().read_text()
+    panel._ai_status_request(); drain_ai(app, panel)
+    assert calls[-1][0].endswith('quick-suggestion-status')
+
+
+@pytest.mark.parametrize('change', ['draft', 'kinds', 'expiry', 'cap'])
+def test_ai_stale_or_bad_quote_never_sends(ai_ui, app, change):
+    panel, calls = ai_ui
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True)
+    if change == 'draft': panel.headline.setText('changed')
+    elif change == 'kinds': panel.ai_order.setChecked(False)
+    elif change == 'expiry': panel._ai['quote']['expiresAt'] = 0
+    else: panel._ai['quote']['maxChargeVox'] = 8
+    panel._ai_execute(); drain_ai(app, panel)
+    assert len(calls) == 1
+
+
+def test_ai_missing_config_truthful_no_transport(ai_ui, monkeypatch):
+    panel, calls = ai_ui
+    monkeypatch.setattr(ui.saas_client, 'is_configured', lambda: False)
+    panel._ai_quote_request()
+    assert not calls and 'Chưa xác định' in panel.ai_status.text()
+    assert panel.headline.isEnabled()
+
+
+def completed_ui(panel, app, monkeypatch):
+    project = panel._session.project
+    request = panel._ai['request']
+    # Whole-field reuse/clear only; production validation is not bypassed.
+    response = {k: request[k] for k in ('base_revision', 'base_project_sha256', 'input_sha256')}
+    response.update(usage_status='completed', creditCharged=7, suggestions=[
+        dict(id='clear', kind='text', reason='Metadata-only proposal; human review required.',
+             evidence_refs=['text:headline'], patch=dict(field='headline', before=project['text']['headline'], after='')),
+        dict(id='cta', kind='text', reason='Metadata-only proposal; human review required.',
+             evidence_refs=['text:headline'], patch=dict(field='cta', before=project['text']['cta'], after=project['text']['headline']))])
+    receipt = copy.deepcopy(panel._ai['receipt'])
+    receipt.update(status='completed', usage_status='completed', creditCharged=7, response=response)
+    with monkeypatch.context() as boundary:
+        boundary.setattr(ui.qai, '_quick_call', lambda path, body: copy.deepcopy(receipt) if path == 'quick-suggestion-status' else (_ for _ in ()).throw(AssertionError(path)))
+        panel._ai_status_request(); drain_ai(app, panel)
+
+
+def test_ai_apply_subset_real_compile_reject_and_stale(ai_ui, app, monkeypatch):
+    panel, calls = ai_ui
+    panel.headline.setText('Original headline')
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    completed_ui(panel, app, monkeypatch)
+    before = panel._session.project
+    assert len(panel._ai_checks) == 2
+    assert all('Trước:' in box.text() and 'Sau:' in box.text() for _, box in panel._ai_checks)
+    panel._ai_reject()
+    assert panel._session.project == before and panel.headline.text() == 'Original headline'
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    completed_ui(panel, app, monkeypatch)
+    panel._ai_checks[1][1].setChecked(True)
+    panel._ai_apply_selected(); drain_ai(app, panel)
+    assert panel.headline.text() == 'Original headline' and panel.cta.text() == 'Original headline'
+    assert panel._session.project['revision'] > before['revision']
+    assert panel._receipt is None and not panel.export_button.isEnabled()
+    assert panel._ai_checks == []
+    after = panel._session.project
+    panel._ai_apply_selected(); assert panel._session.project == after
+
+
+def test_ai_restart_status_only_no_execute(ai_ui, app):
+    panel, calls = ai_ui
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    stored = copy.deepcopy(panel._ai)
+    panel._ai = None; panel._ai_project = None; panel._ai_revision = None
+    panel._ai_restore()
+    assert panel._ai == stored and panel._ai_revision is None
+    panel.ai_accept.setChecked(True); panel._ai_execute()
+    assert len(calls) == 2
+    panel._ai_status_request(); drain_ai(app, panel)
+    assert len(calls) == 3 and calls[-1][0].endswith('quick-suggestion-status')
+
+
+def test_ai_network_worker_manual_edit_stale_and_shutdown(ai_ui, app, monkeypatch):
+    panel, calls = ai_ui
+    panel._ai_quote_request(); drain_ai(app, panel)
+    entered, release = threading.Event(), threading.Event()
+    original = ui.qai._quick_call
+    def transport(path, body):
+        if path == 'quick-suggestions':
+            entered.set(); release.wait(3)
+        return original(path, body)
+    monkeypatch.setattr(ui.qai, '_quick_call', transport)
+    panel.ai_accept.setChecked(True); panel._ai_execute()
+    assert entered.wait(2)
+    assert panel.headline.isEnabled() and panel.stack.isEnabled()
+    panel.headline.setText('Manual edit survives')
+    assert panel.defer_close()
+    release.set(); panel.shutdown(); app.processEvents()
+    assert panel._closing and (panel._ai_worker is None or not panel._ai_worker.isRunning())
+    assert panel.headline.text() == 'Manual edit survives'
+
+@pytest.mark.parametrize('state', ['reserved', 'released', 'quota', 'unavailable'])
+def test_ai_truthful_states_and_preserved_draft(ai_ui, app, monkeypatch, state):
+    panel, calls = ai_ui
+    panel.headline.setText('Keep draft')
+    panel._ai_quote_request(); drain_ai(app, panel)
+    original = ui.qai._quick_call
+    def transport(path, body):
+        if path != 'quick-suggestions': return original(path, body)
+        if state in ('quota', 'unavailable'):
+            raise ui.saas_client.SaasError('test rejection', code='QUICK_QUOTA_EXCEEDED' if state == 'quota' else 'QUICK_UNAVAILABLE')
+        result = original(path, body)
+        result.update(status=state, usage_status='not_sent', reservedVox=7 if state == 'reserved' else 0,
+                      creditCharged=None if state == 'reserved' else 0)
+        return result
+    monkeypatch.setattr(ui.qai, '_quick_call', transport)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    assert panel._ai['receipt']['status'] == state
+    assert panel.headline.text() == 'Keep draft' and panel.headline.isEnabled()
+    assert panel.ai_status.text() == ui.C.AI_STATES[state].format(price=7)
+
+
+def test_ai_status_failure_preserves_unknown(ai_ui, app, monkeypatch):
+    panel, calls = ai_ui
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    previous = copy.deepcopy(panel._ai)
+    def fail(path, body): raise TimeoutError('transport')
+    monkeypatch.setattr(ui.qai, '_quick_call', fail)
+    panel._ai_status_request(); drain_ai(app, panel)
+    assert panel._ai == previous and '0 Vox' not in panel.ai_status.text()
+
+
+def test_ai_apply_error_keeps_project_and_originals(ai_ui, app, monkeypatch):
+    panel, calls = ai_ui
+    panel.headline.setText('Original headline')
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    completed_ui(panel, app, monkeypatch)
+    before = panel._session.project
+    paths = [panel._session.asset_root / asset['path'] for asset in before['assets'].values()]
+    originals = [p.read_bytes() for p in paths]
+    panel._ai_checks[0][1].setChecked(True)
+    def fail(*args, **kwargs): raise ValueError('compile rejected')
+    monkeypatch.setattr(ui.qai.compiler, 'compile_quick_project', fail)
+    panel._ai_apply_selected(); drain_ai(app, panel)
+    assert panel._session.project == before and panel.headline.text() == 'Original headline'
+    assert [p.read_bytes() for p in paths] == originals
+
+
+def test_ai_identity_and_kind_opt_in_required(ai_ui, monkeypatch):
+    panel, calls = ai_ui
+    panel.ai_text.setChecked(False); panel.ai_order.setChecked(False)
+    panel._ai_quote_request(); assert not calls
+    panel.ai_text.setChecked(True)
+    class NoIdentity:
+        device = {}
+    monkeypatch.setattr(ui.saas_client, 'get_client', lambda: NoIdentity())
+    panel._ai_quote_request(); assert not calls
+    assert panel.ai_status.text() == ui.C.AI_UNAVAILABLE
+
+
+def test_ai_persistence_failure_blocks_send(ai_ui, app, monkeypatch):
+    panel, calls = ai_ui
+    panel._ai_quote_request(); drain_ai(app, panel)
+    def fail(): raise OSError('private storage unavailable')
+    monkeypatch.setattr(panel, '_ai_save', fail)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    assert len(calls) == 1 and panel.ai_status.text() == ui.C.AI_STORAGE
+    panel._ai_execute(); assert len(calls) == 1
+
+
+def test_ai_completed_restart_only_status_no_review(ai_ui, app, monkeypatch):
+    panel, calls = ai_ui
+    panel.headline.setText('Original headline')
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    completed_ui(panel, app, monkeypatch)
+    panel._ai_project = None; panel._ai_revision = None; panel._ai_clear_diffs()
+    panel._ai_restore()
+    panel._ai_status_request(); drain_ai(app, panel)
+    assert 'tính 7 Vox' in panel.ai_status.text() and panel._ai_checks == []
+    previous = panel._session.project
+    panel.ai_accept.setChecked(True); panel._ai_execute(); panel._ai_apply_selected()
+    assert panel._session.project == previous
+
+
+def test_ai_completed_then_manual_edit_cannot_apply(ai_ui, app, monkeypatch):
+    panel, calls = ai_ui
+    panel.headline.setText('Original headline')
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    completed_ui(panel, app, monkeypatch)
+    panel._ai_checks[0][1].setChecked(True)
+    before = panel._session.project
+    panel.headline.setText('Manual revision')
+    assert panel._ai_checks == [] and panel._ai_revision is None
+    panel._ai_apply_selected(); drain_ai(app, panel)
+    assert panel._session.project == before and panel.headline.text() == 'Manual revision'
+
+
+def test_ai_linked_recovery_directory_never_overwrites(ai_ui, app, tmp_path, monkeypatch):
+    panel, calls = ai_ui
+    destination = tmp_path / 'other'
+    destination.mkdir()
+    sentinel = destination / 'latest.json'
+    sentinel.write_text('keep original')
+    link = tmp_path / 'linked'
+    link.symlink_to(destination, target_is_directory=True)
+    monkeypatch.setattr(panel, '_ai_path', lambda: link / 'latest.json')
+    panel._ai_quote_request(); drain_ai(app, panel)
+    assert sentinel.read_text() == 'keep original'
+    assert panel.ai_status.text() == ui.C.AI_STORAGE
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    assert len(calls) == 1
+    panel._ai = None
+    panel._ai_restore()
+    assert panel._ai is None
+
+
+def test_ai_unknown_notice_survives_manual_edit(ai_ui, app):
+    panel, calls = ai_ui
+    panel._ai_quote_request(); drain_ai(app, panel)
+    panel.ai_accept.setChecked(True); panel._ai_execute(); drain_ai(app, panel)
+    panel.headline.setText('Manual change after uncertain charge')
+    assert ui.C.AI_STATES['usage_unknown'] in panel.ai_status.text()
+    assert '0 Vox' not in panel.ai_status.text()
+    panel._ai_quote_request(); panel._ai_execute()
+    assert len(calls) == 2
+
+
+def test_ai_recovery_record_size_is_bounded(ai_ui):
+    panel, calls = ai_ui
+    path = panel._ai_path()
+    path.parent.mkdir()
+    path.write_bytes(b' ' * 65537)
+    panel._ai_restore()
+    assert panel._ai is None and not calls
+
+
+def test_ai_missing_private_data_root_fails_closed(panel, monkeypatch):
+    monkeypatch.setattr(ui.QStandardPaths, 'writableLocation', lambda _: '')
+    with pytest.raises(ValueError, match='application data'):
+        panel._ai_path()

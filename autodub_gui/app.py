@@ -8,6 +8,24 @@ from __future__ import annotations
 import os
 import sys
 
+# Windowed frozen builds have no Python console. The runner owns this path.
+_SMOKE_TRACE = None
+if os.environ.get("AUTODUB_SMOKE") == "1" and os.environ.get("AUTODUB_SMOKE_TRACE"):
+    import faulthandler
+    _SMOKE_TRACE = open(os.environ["AUTODUB_SMOKE_TRACE"], "w", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = _SMOKE_TRACE
+    faulthandler.enable(file=_SMOKE_TRACE)
+    faulthandler.dump_traceback_later(45, repeat=True, file=_SMOKE_TRACE)
+
+
+def _smoke_stage(stage: str) -> None:
+    if _SMOKE_TRACE is not None:
+        import time
+        print(f"{time.monotonic():.3f} {stage}", file=_SMOKE_TRACE, flush=True)
+
+
+_smoke_stage("app-import; smoke=" + repr(os.environ.get("AUTODUB_SMOKE")))
+
 # Offline packaged QUICK smoke must exit before GUI/config/model imports.
 if "--tu-kiem-quick-template" in sys.argv[1:]:
     from autodub_gui.tu_kiem_quick_template import chay as _quick_smoke
@@ -15,8 +33,10 @@ if "--tu-kiem-quick-template" in sys.argv[1:]:
 
 from autodub_gui import _frozen
 
+_smoke_stage("frozen-init")
 _frozen.init()  # phải chạy trước mọi thứ khác: PATH, PLAYWRIGHT_BROWSERS_PATH, chdir
 
+_smoke_stage("qt-import")
 from PySide6.QtCore import QEvent, QObject, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QIcon, QKeyEvent
 from PySide6.QtWidgets import (
@@ -38,7 +58,7 @@ APP_NAME = "VoxDub Studio"
 APP_TAGLINE = "Lồng tiếng video bằng AI"
 logger = setup_logging("autodub_gui.app")
 
-APP_VERSION = "3.17.22"
+APP_VERSION = "3.17.23"
 
 # -- Danh mục trang ----------------------------------------------------
 ROW_HOME, ROW_NEW, ROW_PROJECTS, ROW_BATCH, ROW_DOWNLOAD = 0, 1, 2, 3, 4
@@ -782,6 +802,110 @@ class _NavKeyFilter(QObject):
         return False
 
 
+def _smoke_qt_state(app: QApplication, window: MainWindow) -> list[str]:
+    """Include unparented Python-owned QThreads, not only Qt child threads."""
+    from autodub_gui.qt_song import con_song
+    owners = [window, *window.findChildren(QObject)]
+    busy = []
+    finished = []
+    seen = set()
+    for worker in window.findChildren(QThread):
+        if con_song(worker):
+            seen.add(id(worker))
+            if worker.isRunning():
+                busy.append(f"QtChild:{type(worker).__name__}:{worker.objectName()}")
+            else:
+                finished.append(f"QtChild:{type(worker).__name__}:{worker.objectName()}")
+    for owner in owners:
+        for name, value in vars(owner).items():
+            if isinstance(value, QThread) and con_song(value) and id(value) not in seen:
+                seen.add(id(value))
+                if value.isRunning():
+                    busy.append(f"{type(owner).__name__}.{name}")
+                else:
+                    finished.append(f"{type(owner).__name__}.{name}")
+    widgets = [(type(w).__name__, w.objectName(), w.isVisible())
+               for w in app.topLevelWidgets()]
+    _smoke_stage(f"shutdown-state; loopLevel={QThread.currentThread().loopLevel()}; "
+                 f"closingDown={app.closingDown()}; quitLockEnabled={app.isQuitLockEnabled()}; "
+                 f"quitOnLastWindowClosed={app.quitOnLastWindowClosed()}; "
+                 f"topLevelWidgets={widgets!r}; runningQThreads={busy!r}; "
+                 f"nonRunningQThreadRefs={finished!r}")
+    return busy
+
+
+def _schedule_smoke_shutdown(app, window, startup_timer, result, *, budget=30.0):
+    """Drain work with the event loop alive, then use explicit Qt exit.
+
+    Never force an unresolved QThread out of existence. A missed local deadline
+    fails the smoke; the existing 180s runner remains the hard process bound if
+    a worker or an existing synchronous shutdown method cannot finish.
+    """
+    import time
+    deadline = time.monotonic() + budget
+    startup_timer.stop()
+    _smoke_qt_state(app, window)  # before any close/cancel operation
+    # Closing a window must not trigger quit halfway through explicit teardown.
+    app.setQuitOnLastWindowClosed(False)
+    pages = window._built_pages()
+    operations = []
+    for page in pages:
+        page._smoke_shutdown_stage = _smoke_stage
+        for method in ("shutdown", "cleanup"):
+            if hasattr(page, method):
+                operations.append((f"{type(page).__name__}.{method}", getattr(page, method)))
+    operations.append(("credit_badge.wait_for_idle", window.credit_badge.wait_for_idle))
+    expired = False
+    waiting = False
+
+    def advance():
+        nonlocal expired, waiting
+        if time.monotonic() >= deadline and not expired:
+            expired = True
+            result["code"] = 1
+            _smoke_stage("shutdown-deadline-exceeded; smoke failed; preserving live owners")
+        busy = _smoke_qt_state(app, window)
+        deferred = [type(p).__name__ for p in pages
+                    if getattr(p, "defer_close", lambda: False)()]
+        if busy or deferred:
+            if not waiting:
+                _smoke_stage(f"shutdown-wait; deferred={deferred!r}")
+            waiting = True
+            QTimer.singleShot(100, advance)
+            return
+        waiting = False
+        if operations:
+            name, operation = operations.pop(0)
+            _smoke_stage(f"shutdown-begin:{name}")
+            try:
+                operation()
+            except Exception:
+                result["code"] = 1
+                logger.exception("Smoke teardown failed: %s", name)
+                _smoke_stage(f"shutdown-error:{name}")
+            else:
+                _smoke_stage(f"shutdown-end:{name}")
+            QTimer.singleShot(0, advance)
+            return
+        window._force_close = True
+        _smoke_stage("shutdown-begin:window.close")
+        if not window.close():
+            result["code"] = 1
+            _smoke_stage("shutdown-close-rejected")
+            QTimer.singleShot(100, advance)
+            return
+        _smoke_stage("shutdown-end:window.close")
+        if _smoke_qt_state(app, window):
+            QTimer.singleShot(100, advance)
+            return
+        # quit() sends a Qt Quit event which can be vetoed by widget close
+        # handling. We have already drained and closed the owned window.
+        _smoke_stage(f"shutdown-explicit-exit:{result['code']}")
+        app.exit(result["code"])
+
+    QTimer.singleShot(0, advance)
+
+
 def _co_nhung_dia_chi() -> bool:
     """Bản này có địa chỉ máy chủ nhúng sẵn không (mini-spec C12).
 
@@ -804,8 +928,10 @@ def _smoke_report(window: MainWindow) -> int:
     from autodub.utils import app_root
 
     for row in (*(p[0] for p in PAGES), ROW_EDITOR, ROW_EDITOR_LAUNCHER):
+        _smoke_stage(f"page:{row}")
         window._ensure_page(row)
 
+    _smoke_stage("settings-and-voices")
     settings = Settings.load(override=True)
     from autodub.speech.tts.voices import catalog
 
@@ -840,8 +966,11 @@ def _smoke_report(window: MainWindow) -> int:
         # một câu lỗi nào (bug 22/8/2026) — nên nó là mục PHẢI đạt.
         "api_url_nhung": _co_nhung_dia_chi(),
     }
+    _smoke_stage("_probe_optional_imports")
     _probe_optional_imports(checks)
+    _smoke_stage("_probe_video_playback")
     _probe_video_playback(checks, settings)
+    _smoke_stage("_probe_env_file")
     _probe_env_file(checks)
 
     # faster_whisper/ctranslate2 bị autodub.spec CỐ Ý loại khỏi bản đóng gói
@@ -1043,7 +1172,12 @@ def main() -> int:
             pass  # Windows quá cũ — taskbar dùng icon mặc định, không sao
     QApplication.setHighDpiScaleFactorRoundingPolicy(
         Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    _smoke_stage("qapplication")
     app = QApplication(sys.argv)
+    if os.environ.get("AUTODUB_SMOKE") == "1":
+        # Connect before page handlers, so a blocked handler is distinguishable
+        # from an ignored Qt Quit event in a windowed frozen build.
+        app.aboutToQuit.connect(lambda: _smoke_stage("shutdown-aboutToQuit"))
     app.setApplicationName(APP_NAME)
     app.setStyle("Fusion")
     app.setStyleSheet(theme.STYLESHEET)
@@ -1094,7 +1228,9 @@ def main() -> int:
     from autodub.ffmpeg_deps import vao_duong_ffmpeg
     vao_duong_ffmpeg()
 
+    _smoke_stage("settings-load")
     settings = Settings.load()
+    _smoke_stage("main-window; smoke=" + repr(os.environ.get("AUTODUB_SMOKE")))
     window = MainWindow()      # phím tắt được cửa sổ tự đăng ký khi dựng
     window.show()
 
@@ -1104,6 +1240,7 @@ def main() -> int:
         from autodub_gui.voice_setup_dialog import VoiceSetupDialog
         VoiceSetupDialog.ensure_voices(settings, window)
 
+    _smoke_stage("startup-watch")
     startup_timer = _install_startup_watch(window)
 
     if os.environ.get("AUTODUB_SMOKE") == "1":
@@ -1112,18 +1249,16 @@ def main() -> int:
         def _run_smoke() -> None:
             try:
                 result["code"] = _smoke_report(window)
+                # The JSON receipt covers probes only; the runner also requires
+                # process exit zero. Teardown may still change this exit code.
+                _smoke_stage(f"smoke-report-complete:{result['code']}; shutdown-pending")
             finally:
-                startup_timer.stop()
-                # app.quit() không đi qua closeEvent — tự chờ luồng kiểm tra
-                # máy chủ ở đây, không thì teardown crash (0xC0000409).
-                watcher = window._startup_watcher
-                if watcher is not None and watcher.isRunning():
-                    watcher.wait(10000)
-                window.credit_badge.wait_for_idle(10000)
-                app.quit()
+                _schedule_smoke_shutdown(app, window, startup_timer, result)
 
         QTimer.singleShot(_SMOKE_DELAY_MS, _run_smoke)
+        _smoke_stage("smoke-event-loop")
         app.exec()
+        _smoke_stage(f"smoke-exit:{result['code']}")
         return result["code"]
 
     return app.exec()
