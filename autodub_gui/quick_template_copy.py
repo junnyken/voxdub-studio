@@ -49,3 +49,35 @@ SCENE = 'Đang chỉnh cảnh {number}/{count} · {name}'
 SCENE_ITEM = '{number}. {kind} · {name}'
 IMAGE_KIND = 'Ảnh'
 VIDEO_KIND = 'Video'
+
+AI_TITLE = 'AI tùy chọn · đề xuất metadata'
+AI_SCOPE = ('Chỉ gửi tiêu đề, lời kêu gọi, thứ tự, mã và hash của tệp. Không gửi đường dẫn, '
+            'ảnh, video hoặc khai báo quyền. AI không xem hình và không đề xuất cắt hình. '
+            'Chữ chỉ có thể dùng lại nguyên trường hoặc xóa; không viết lại chữ. '
+            'Mỗi ví có tối đa 128 lượt tiếp nhận và 128 đặt chỗ trong suốt vòng đời, kể cả lượt đã hoàn tất/giải phóng; '
+            'lượt lỗi sau tiếp nhận vẫn có thể chiếm chỗ. Hạn mức ngày do máy chủ quyết định.')
+AI_TEXT = 'Cho phép đề xuất dùng lại / xóa chữ'
+AI_ORDER = 'Cho phép đề xuất thứ tự cảnh'
+AI_QUOTE = 'Lấy báo giá (chưa gọi nhà cung cấp)'
+AI_ACCEPT = 'Tôi đồng ý gửi metadata trên và trả đúng giá, tối đa bằng trần báo giá'
+AI_SEND = 'Gửi yêu cầu AI một lần'
+AI_LOOKUP = 'Chỉ kiểm tra trạng thái đã gửi'
+AI_APPLY = 'Áp dụng các mục đã chọn'
+AI_REJECT = 'Bỏ tất cả đề xuất'
+AI_IDLE = 'Chưa lấy báo giá. Chỉnh tay luôn khả dụng.'
+AI_UNAVAILABLE = 'AI chưa khả dụng. Chưa xác định chi phí; bản nháp được giữ nguyên.'
+AI_BUSY = 'Đang xử lý AI… Bạn vẫn có thể chỉnh tay; thay đổi sẽ hủy quyền áp dụng đề xuất cũ.'
+AI_STALE = 'Bản nháp đã đổi. Lấy báo giá mới trước khi đồng ý; đề xuất cũ không thể áp dụng.'
+AI_PRICE = 'Giá {price} Vox · trần chính xác {cap} Vox · hết hạn {expiry} (Unix giây).'
+AI_STATES = {
+    'usage_unknown': 'Chưa xác định mức sử dụng / số Vox đã tính. Không tự gửi lại hoặc hoàn tiền; chỉ kiểm tra trạng thái.',
+    'reserved': 'Đã giữ {price} Vox; chưa gửi nhà cung cấp. Không tự gửi lại.',
+    'completed': 'Đã hoàn tất · tính {price} Vox. Chọn từng mục sau khi xem trước / sau; chỉ dựa trên metadata.',
+    'released': 'Đã giải phóng đặt chỗ · tính 0 Vox.',
+    'quota': 'Đã hết hạn mức tiếp nhận. Bản nháp được giữ nguyên.',
+    'unavailable': AI_UNAVAILABLE,
+}
+AI_DIFF = '{kind} · {target}\nTrước: {before}\nSau: {after}\nLý do: đề xuất chỉ dựa trên metadata; cần người kiểm tra.'
+AI_STORAGE = 'Không lưu được biên nhận riêng trên máy. Không gửi yêu cầu; kiểm tra quyền thư mục.'
+AI_RECEIPT_STORAGE = 'Không lưu được biên nhận mới. Yêu cầu có thể đã được tính Vox; không gửi lại, chỉ kiểm tra trạng thái.'
+AI_STATUS_ONLY = 'Biên nhận khôi phục chỉ dùng để kiểm tra trạng thái; không khôi phục quyền gửi hoặc áp dụng đề xuất.'

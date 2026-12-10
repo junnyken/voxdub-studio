@@ -1,6 +1,6 @@
 """QT4 closed, metadata-only suggestion/review core.
 
-No production transport exists: the server has no quick quote/cap task yet.
+Production uses configured authenticated SaaS transport, explicit quote/consent.
 TestOnlyTransport is deliberately an offline harness, never capability discovery.
 Text is conservative verbatim reuse, not a factual/semantic verifier. Human review
 is still required. This module never mutates drafts or lifecycle state; callers
@@ -13,14 +13,16 @@ from dataclasses import dataclass
 import hashlib
 import json
 import math
+import re
+import threading
+import time
 
 from autodub import quick_template as compiler
 from autodub import quick_template_media as media
 
 TASK = 'quick_template_suggestions'
 KINDS = ('text', 'order', 'crop')
-MISSING = ('POST /v1/ai/quick-suggestion-quotes',
-           'POST /v1/ai/assist: quick_template_suggestions with quote/consent/cap enforcement')
+MISSING = ('explicit server quote', 'explicit quote-bound consent')
 
 
 class SuggestionError(ValueError):
@@ -183,10 +185,122 @@ def apply_quick_suggestions(project, request, response, accepted_ids, expected_r
     return ApplyResult(candidate, plan, True, True)
 
 
-def suggest_quick_changes(project, request, consent=None):
-    """Production is unconditionally unavailable; callbacks/config cannot enable it."""
+_sent_jobs = set()
+_sent_lock = threading.Lock()
+
+
+def _production_request(project, request):
     _bound(project, request)
-    return dict(status='unavailable', reason='Server quote/task/cap contract missing', missing=list(MISSING))
+    _require(set(request['kinds']) <= {'text', 'order'}, 'metadata-only: crop unavailable')
+    _require(set(request['scope']['text']) == {'headline', 'cta'}, 'text scope')
+    for field, limit in [('headline', 80), ('cta', 120)]:
+        value = request['scope']['text'][field]
+        _require(type(value) is str and len(value) <= limit
+                 and not any(ord(c) < 32 or ord(c) == 127 for c in value), 'bounded text')
+    _require(1 <= len(request['scope']['media']) <= 8, 'bounded media')
+
+
+def _quick_call(path, body):
+    from autodub import saas_client
+    _require(saas_client.is_configured(), 'SaaS unavailable')
+    # Existing authenticated transport, deliberately disable its 401 resend.
+    return saas_client.get_client()._request('POST', '/v1/ai/' + path,
+        json_body=deepcopy(body), _retry_auth=False)
+
+
+def _quote(request, quote, *, check_expiry=True):
+    _closed(quote, ('quoteId', 'task', 'user_id', 'input_sha256', 'scope_sha256',
+                    'kinds', 'priceVox', 'maxChargeVox', 'expiresAt'))
+    _require(type(quote['quoteId']) is str and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', quote['quoteId']), 'quote ID')
+    for key in ('task', 'user_id', 'input_sha256', 'scope_sha256', 'kinds'):
+        _require(quote[key] == request[key], 'quote binding')
+    _require(_integer(quote['priceVox']) and quote['priceVox'] == quote['maxChargeVox']
+             and type(quote['maxChargeVox']) is int, 'exact cap')
+    _require(_integer(quote['expiresAt']), 'quote expiry')
+    if check_expiry:
+        _require(time.time() < quote['expiresAt'], 'expired quote')
+
+
+def request_quick_quote(project, request):
+    """Separate price request. Never executes or implicitly consents."""
+    _production_request(project, request)
+    body = {k: request[k] for k in ('task', 'user_id', 'input_sha256', 'scope_sha256', 'kinds')}
+    quote = _quick_call('quick-suggestion-quotes', body)
+    _quote(request, quote)
+    return deepcopy(quote)
+
+
+def _receipt(project, request, quote, consent, result):
+    _closed(result, ('status', 'jobId', 'quoteId', 'consentId', 'quote_sha256',
+                     'input_sha256', 'scope_sha256', 'kinds', 'priceVox', 'maxChargeVox',
+                     'reservedVox', 'creditCharged', 'usage_status', 'response'))
+    for key, expected in dict(jobId=consent['jobId'], consentId=consent['consentId'],
+            quote_sha256=consent['quote_sha256'], quoteId=quote['quoteId'],
+            input_sha256=request['input_sha256'], scope_sha256=request['scope_sha256'],
+            kinds=request['kinds'], priceVox=quote['priceVox'], maxChargeVox=quote['maxChargeVox']).items():
+        _require(type(result[key]) is type(expected) and result[key] == expected, 'receipt binding')
+    status = result['status']
+    _require(status in ('completed', 'released', 'reserved', 'usage_unknown'), 'receipt status')
+    expected_charge = quote['priceVox'] if status == 'completed' else 0 if status == 'released' else None
+    _require(result['creditCharged'] == expected_charge
+             and type(result['creditCharged']) is type(expected_charge), 'receipt charge')
+    _require(type(result['reservedVox']) is int and result['reservedVox'] == (0 if status == 'released' else quote['priceVox']), 'reserved amount')
+    _require(result['usage_status'] == ('completed' if status == 'completed' else 'unknown' if status == 'usage_unknown' else 'not_sent'), 'receipt usage')
+    if status == 'completed':
+        checked = validate_response(project, request, result['response'])
+        _require(type(checked['creditCharged']) is int and checked['creditCharged'] == quote['priceVox'], 'response charge')
+    else:
+        _require(result['response'] is None, 'nonterminal result')
+    return deepcopy(result)
+
+
+def _consent(quote, consent):
+    _closed(consent, ('consentId', 'quote_sha256', 'jobId', 'accepted'))
+    for key in ('consentId', 'jobId'):
+        _require(type(consent[key]) is str and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', consent[key]), 'consent ID')
+    _require(consent['accepted'] is True and consent['quote_sha256'] == digest(quote), 'explicit consent')
+
+
+def suggest_quick_changes(project, request, consent=None, *, quote=None):
+    """One explicit execution. On ambiguity use lookup_quick_status, never resend."""
+    _bound(project, request)
+    if quote is None:
+        return dict(status='unavailable', reason='Explicit server quote and consent required', missing=list(MISSING))
+    _production_request(project, request)
+    _quote(request, quote)
+    _consent(quote, consent)
+    from autodub import saas_client
+    _require(saas_client.is_configured(), 'SaaS unavailable')
+    identity = (request['user_id'], consent['jobId'])
+    with _sent_lock:
+        _require(identity not in _sent_jobs, 'already sent: status lookup required')
+        _sent_jobs.add(identity)
+    try:
+        result = _quick_call('quick-suggestions', dict(request=request, quoteId=quote['quoteId'], consent=consent))
+        return _receipt(project, request, quote, consent, result)
+    except Exception as exc:
+        # These named server rejections happen before reservation/dispatch.
+        known = {'QUICK_UNAVAILABLE', 'QUICK_PRICE_UNAVAILABLE', 'QUICK_PROVIDER_UNAVAILABLE',
+                 'QUICK_QUOTA_UNAVAILABLE', 'QUICK_QUOTA_EXCEEDED', 'QUICK_INVALID_CAP',
+                 'QUICK_QUOTE_UNAVAILABLE', 'QUICK_RESERVATION_REJECTED',
+                 'QUICK_INVALID_REQUEST', 'QUICK_INVALID_METADATA', 'QUICK_METADATA_ONLY_KINDS',
+                 'QUICK_CONSENT_REQUIRED', 'QUICK_BINDING_MISMATCH'}
+        if isinstance(exc, saas_client.SaasError) and exc.code in known:
+            return dict(status='quota' if exc.code == 'QUICK_QUOTA_EXCEEDED' else 'unavailable',
+                        code=exc.code, usage_status='not_sent', creditCharged=0,
+                        quote=deepcopy(quote), consent=deepcopy(consent))
+        # Preserve the exact quote/consent needed for explicit authenticated lookup.
+        # An HTTP failure cannot prove the wallet was untouched; never show zero.
+        return dict(status='usage_unknown', usage_status='unknown', creditCharged=None,
+                    quote=deepcopy(quote), consent=deepcopy(consent), input_sha256=request['input_sha256'])
+
+
+def lookup_quick_status(project, request, quote, consent):
+    _production_request(project, request)
+    _quote(request, quote, check_expiry=False)
+    _consent(quote, consent)
+    result = _quick_call('quick-suggestion-status', dict(jobId=consent['jobId']))
+    return _receipt(project, request, quote, consent, result)
 
 
 class TestOnlyTransport:

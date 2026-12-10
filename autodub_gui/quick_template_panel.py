@@ -1,6 +1,6 @@
 """Native QT3 adapter. Lifecycle is synchronous and exclusively worker-owned.
 
-No review receipt is restored. Qt playback observations are UI evidence, not a
+No render review receipt is restored. Qt playback observations are UI evidence, not a
 claim of human acceptance. Catalog root is injectable, independent of profiles.
 """
 from __future__ import annotations
@@ -13,10 +13,11 @@ import stat
 from pathlib import Path
 import tempfile
 import time
+import uuid
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from fractions import Fraction
 
-from PySide6.QtCore import Qt, QThread, Signal, QUrl, QRectF, QSize, QPoint
+from PySide6.QtCore import Qt, QThread, Signal, QUrl, QRectF, QSize, QPoint, QStandardPaths
 from PySide6.QtGui import QPixmap, QImage, QPainter, QColor, QPen, QIcon, QValidator
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QStackedWidget, QGridLayout, QListWidget, QListWidgetItem, QLineEdit, QCheckBox, QFormLayout,
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
 from autodub import quick_template as qt, quick_template_project as life
 from autodub.utils import bundled_file
 from autodub import template_media as tm
+from autodub import quick_template_ai as qai, saas_client
 from . import tokens as T, quick_template_copy as C
 
 KINDS = {'.png': 'image', '.jpg': 'image', '.jpeg': 'image', '.mp4': 'video', '.wav': 'voice'}
@@ -330,6 +332,12 @@ class QuickTemplatePanel(QWidget):
             catalog_root = preferred_catalog()
         self.catalog_root = Path(catalog_root)
         self._worker = None
+        self._ai_worker = None
+        self._ai = None
+        self._ai_project = None
+        self._ai_revision = None
+        self._ai_generation = 0
+        self._ai_checks = []
         self._image_worker = None
         self._image_pending = None
         self._image_generation = 0
@@ -356,6 +364,7 @@ class QuickTemplatePanel(QWidget):
         self.player = None
         self.setAcceptDrops(True)
         self._build()
+        self._ai_restore()
         self._run(lambda: read_catalog(self.catalog_root), self._catalog_ready)
 
     def _button(self, text, callback, layout):
@@ -486,9 +495,26 @@ class QuickTemplatePanel(QWidget):
             label.setMinimumWidth(0)
             label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.page1.addWidget(advanced)
-        ai = QPushButton(C.ACTIONS['ai']); ai.setEnabled(False); ai.setToolTip(C.AI)
-        self.page1.addWidget(ai)
-        explanation = WrappingLabel(C.AI); explanation.setWordWrap(True); self.page1.addWidget(explanation)
+        group = QGroupBox(C.AI_TITLE)
+        ai_layout = QVBoxLayout(group)
+        ai_layout.addWidget(WrappingLabel(C.AI_SCOPE))
+        self.ai_text = WrappingCheckBox(C.AI_TEXT)
+        self.ai_order = WrappingCheckBox(C.AI_ORDER)
+        for widget in (self.ai_text, self.ai_order):
+            ai_layout.addWidget(widget)
+            widget.toggled.connect(self._ai_invalidate)
+        self.ai_quote = self._button(C.AI_QUOTE, self._ai_quote_request, ai_layout)
+        self.ai_status = WrappingLabel(C.AI_IDLE)
+        ai_layout.addWidget(self.ai_status)
+        self.ai_accept = WrappingCheckBox(C.AI_ACCEPT)
+        ai_layout.addWidget(self.ai_accept)
+        self.ai_send = self._button(C.AI_SEND, self._ai_execute, ai_layout)
+        self.ai_lookup = self._button(C.AI_LOOKUP, self._ai_status_request, ai_layout)
+        self.ai_diffs = QVBoxLayout()
+        ai_layout.addLayout(self.ai_diffs)
+        self.ai_apply = self._button(C.AI_APPLY, self._ai_apply_selected, ai_layout)
+        self._button(C.AI_REJECT, self._ai_reject, ai_layout)
+        self.page1.addWidget(group)
         self.render_button = self._button(C.ACTIONS['render'], self.render_preview, self.page1)
         self.render_button.setObjectName('quickPrimary')
         try:
@@ -520,6 +546,221 @@ class QuickTemplatePanel(QWidget):
         self.load_button = self._button(C.ACTIONS['load'], self.load, row)
         self._update_summary()
         self._update_timing()
+
+    def _ai_path(self):
+        location = QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)
+        if not location or not Path(location).is_absolute():
+            raise ValueError('Private application data directory unavailable')
+        return Path(location) / 'quick-ai' / 'latest.json'
+
+    def _ai_safe_path(self):
+        path = self._ai_path().absolute()
+        # Never follow a redirected recovery directory or replace a linked file.
+        if any(part.is_symlink() for part in (path, *path.parents)):
+            raise ValueError('Linked AI recovery path')
+        if path.exists() and not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError('Invalid AI recovery file')
+        return path
+
+    def _ai_save(self):
+        # One bounded metadata record, never a token, project, path or media bytes.
+        raw = json.dumps(self._ai, ensure_ascii=False, allow_nan=False).encode('utf-8')
+        if len(raw) > 65536:
+            raise ValueError('AI metadata limit')
+        path = self._ai_safe_path()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(path.parent, 0o700)
+        fd, name = tempfile.mkstemp(dir=path.parent)
+        try:
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(raw); stream.flush(); os.fsync(stream.fileno())
+            os.replace(name, path)
+        finally:
+            if os.path.exists(name): os.unlink(name)
+
+    def _ai_restore(self):
+        try:
+            path = self._ai_safe_path()
+            with path.open('rb') as stream:
+                raw = stream.read(65537)
+            if len(raw) > 65536: return
+            value = json.loads(raw)
+            if set(value) != {'request', 'quote', 'consent', 'receipt'}: return
+            qai._quote(value['request'], value['quote'], check_expiry=False)
+            qai._consent(value['quote'], value['consent'])
+            self._ai = value
+            self._ai_revision = None
+            self._ai_project = None
+            self._ai_clear_diffs()
+            self.ai_accept.setChecked(False)
+            # Restored evidence is status-only, never permission to execute/apply.
+            self.ai_status.setText(C.AI_STATES['usage_unknown'])
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+
+    def _ai_clear_diffs(self):
+        self._ai_checks = []
+        while self.ai_diffs.count():
+            widget = self.ai_diffs.takeAt(0).widget()
+            if widget: widget.deleteLater()
+
+    def _ai_invalidate(self, *args):
+        self._ai_generation += 1
+        self._ai_revision = None
+        self.ai_accept.setChecked(False)
+        self._ai_clear_diffs()
+        notice = C.AI_STALE
+        if self._ai and self._ai.get('consent'):
+            status = (self._ai.get('receipt') or {}).get('status', 'usage_unknown')
+            if status in ('usage_unknown', 'reserved'):
+                notice += '\n' + C.AI_STATES[status].format(price=self._ai['quote']['priceVox'])
+        self.ai_status.setText(notice)
+
+    def _ai_run(self, function, callback):
+        if self._closing or self._ai_worker or self.is_running(): return
+        self.ai_status.setText(C.AI_BUSY)
+        worker = QuickWorker(function, self)
+        self._ai_worker = worker
+        def done():
+            self._ai_worker = None
+            if not self._closing:
+                if worker.error:
+                    self.ai_status.setText(C.AI_STATES['usage_unknown'] if self._ai and self._ai.get('consent') else C.AI_UNAVAILABLE)
+                else:
+                    try:
+                        callback(worker.value)
+                    except (ValueError, TypeError, KeyError):
+                        self._ai_clear_diffs()
+                        self.ai_status.setText(C.AI_STATES['usage_unknown'] if self._ai and self._ai.get('consent') else C.AI_UNAVAILABLE)
+            worker.deleteLater()
+        worker.finished.connect(done)
+        worker.start()
+
+    def _ai_quote_request(self):
+        if self._ai_worker or self.is_running() or self._closing: return
+        if self._ai and self._ai.get('consent'):
+            status = (self._ai.get('receipt') or {}).get('status', 'usage_unknown')
+            if status in ('usage_unknown', 'reserved'):
+                self.ai_status.setText(C.AI_STATES[status].format(price=self._ai['quote']['priceVox']))
+                return
+        kinds = [kind for kind, widget in [('text', self.ai_text), ('order', self.ai_order)] if widget.isChecked()]
+        identity = saas_client.get_client().device.get('fingerprint') if saas_client.is_configured() else None
+        if not identity or not kinds or not self.copy_consent.isChecked():
+            self.ai_status.setText(C.AI_UNAVAILABLE); return
+        self._ai_invalidate()
+        revision, model = self._revision, self.model()
+        generation = self._ai_generation
+        # Preparing verified local assets uses the normal exclusive lifecycle worker.
+        def prepare():
+            project = self._prepare(model).project
+            request = qai.build_request(project, user_id=identity, kinds=kinds)
+            return project, request
+        def prepared(value):
+            project, request = value
+            def quoted(quote):
+                if revision != self._revision or generation != self._ai_generation: return
+                self._ai_project = project
+                self._ai_revision = revision
+                self._ai = dict(request=request, quote=quote, consent=None, receipt=None)
+                self.ai_accept.setChecked(False)
+                try: self._ai_save()
+                except (OSError, ValueError):
+                    self._ai_revision = None
+                    self.ai_status.setText(C.AI_STORAGE); return
+                self.ai_status.setText(C.AI_PRICE.format(price=quote['priceVox'], cap=quote['maxChargeVox'], expiry=quote['expiresAt']))
+            self._ai_run(lambda: qai.request_quick_quote(project, request), quoted)
+        self._run(prepare, prepared)
+
+    def _ai_execute(self):
+        if self._ai_worker or self.is_running() or not self._ai or self._ai['consent'] is not None: return
+        if self._ai_revision != self._revision or not self.ai_accept.isChecked(): return
+        try:
+            qai._quote(self._ai['request'], self._ai['quote'])
+            qai._bound(self._session.project, self._ai['request'])
+        except (ValueError, TypeError, KeyError):
+            self._ai_invalidate(); return
+        try:
+            self._ai['consent'] = dict(consentId=uuid.uuid4().hex, jobId=uuid.uuid4().hex,
+                quote_sha256=qai.digest(self._ai['quote']), accepted=True)
+            # Save BEFORE sending: crash recovery can only look up this job.
+            self._ai_save()
+        except Exception:
+            self._ai_revision = None
+            self.ai_status.setText(C.AI_STORAGE); return
+        evidence = copy.deepcopy(self._ai)
+        project = copy.deepcopy(self._ai_project)
+        self._ai_run(lambda: qai.suggest_quick_changes(project, evidence['request'], evidence['consent'], quote=evidence['quote']), self._ai_received)
+
+    def _ai_received(self, receipt):
+        self._ai['receipt'] = receipt
+        try: self._ai_save()
+        except (OSError, ValueError):
+            self.ai_status.setText(C.AI_RECEIPT_STORAGE); return
+        status = receipt['status']
+        self.ai_status.setText(C.AI_STATES.get(status, C.AI_STATES['usage_unknown']).format(price=self._ai['quote']['priceVox']))
+        self._ai_clear_diffs()
+        if status != 'completed': return
+        if self._ai_revision != self._revision:
+            self.ai_status.setText(self.ai_status.text() + '\n' + C.AI_STATUS_ONLY)
+            return
+        checked = qai.validate_response(self._session.project, self._ai['request'], receipt['response'])
+        for item in checked['suggestions']:
+            patch = item['patch']
+            label = C.AI_DIFF.format(kind=C.AI_TEXT if item['kind'] == 'text' else C.AI_ORDER,
+                target=patch.get('field', ''), before=patch['before'], after=patch['after'])
+            widget = WrappingCheckBox(label)
+            widget.label.setTextFormat(Qt.PlainText)
+            self.ai_diffs.addWidget(widget)
+            self._ai_checks.append((item['id'], widget))
+
+    def _ai_status_request(self):
+        if not self._ai or not self._ai['consent']: return
+        if not saas_client.is_configured() or saas_client.get_client().device.get('fingerprint') != self._ai['request']['user_id']:
+            self.ai_status.setText(C.AI_UNAVAILABLE); return
+        evidence = copy.deepcopy(self._ai)
+        project = copy.deepcopy(self._ai_project)
+        def lookup():
+            if project is not None:
+                return qai.lookup_quick_status(project, evidence['request'], evidence['quote'], evidence['consent'])
+            result = qai._quick_call('quick-suggestion-status', dict(jobId=evidence['consent']['jobId']))
+            # Validate bindings and money even without a restored draft. Completed
+            # proposals require the actual matching project before review/apply.
+            if result.get('status') == 'completed':
+                response = result['response']
+                if result['creditCharged'] != evidence['quote']['priceVox'] or type(result['creditCharged']) is not int:
+                    raise ValueError('charge')
+                for key in ('base_revision', 'base_project_sha256', 'input_sha256'):
+                    if response[key] != evidence['request'][key]: raise ValueError('binding')
+                if response['creditCharged'] != result['creditCharged'] or response['usage_status'] != 'completed': raise ValueError('usage')
+                probe = copy.deepcopy(result)
+                probe.update(status='reserved', usage_status='not_sent', creditCharged=None, response=None)
+                qai._receipt(None, evidence['request'], evidence['quote'], evidence['consent'], probe)
+                return result
+            return qai._receipt(None, evidence['request'], evidence['quote'], evidence['consent'], result)
+        self._ai_run(lookup, self._ai_received)
+
+    def _ai_reject(self):
+        self._ai_clear_diffs()
+        self._ai_revision = None
+        self.ai_accept.setChecked(False)
+
+    def _ai_apply_selected(self):
+        if self._ai_worker or self.is_running() or self._ai_revision != self._revision or not self._ai: return
+        ids = [key for key, widget in self._ai_checks if widget.isChecked()]
+        if not ids: self._ai_reject(); return
+        evidence = copy.deepcopy(self._ai)
+        def apply():
+            project = self._session.project
+            result = qai.apply_quick_suggestions(project, evidence['request'], evidence['receipt']['response'], ids,
+                project['revision'], asset_root=self._session.asset_root)
+            if result.changed: self._session.edit(result.project)
+            return result.changed, self._session.project, str(self._session.asset_root)
+        def applied(value):
+            changed, project, root = value
+            if changed:
+                self.invalidate()
+                self._loaded((project, root))
+        self._run(apply, applied)
 
     def _step_changed(self, step):
         # Commit an in-progress seconds entry before leaving the edit page.
@@ -613,6 +854,7 @@ class QuickTemplatePanel(QWidget):
         if self._loading:
             return
         self._revision += 1
+        self._ai_invalidate()
         self._receipt = None; self._binding = None; self._reviewed = False
         self._started = None; self._observed = 0; self._last_position = 0; self._play_error = False
         self.review_button.setEnabled(False); self.export_button.setEnabled(False); self.play_button.setEnabled(False)
@@ -960,7 +1202,7 @@ class QuickTemplatePanel(QWidget):
         return self._worker is not None
 
     def defer_close(self):
-        if self.is_running(): self.status.setText(C.BUSY); return True
+        if self.is_running() or self._ai_worker: self.status.setText(C.BUSY); return True
         return False
 
     def shutdown(self):
@@ -968,6 +1210,7 @@ class QuickTemplatePanel(QWidget):
         self._closing = True
         if self.player: self.player.stop(); self.player.setSource(QUrl())
         if self._worker: self._worker.wait()
+        if self._ai_worker: self._ai_worker.wait()
         self._image_pending = None
         if self._image_worker: self._image_worker.wait()
         # Never clean a directory while lifecycle synchronous work is active.

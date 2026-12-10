@@ -19,8 +19,8 @@ function binding(body, fingerprint) {
   for (const key of ['input_sha256', 'scope_sha256']) {
     if (typeof body[key] !== 'string' || !/^[a-f0-9]{64}$/.test(body[key])) fail('QUICK_INVALID_REQUEST')
   }
-  if (!Array.isArray(body.kinds) || !body.kinds.length || body.kinds.length > 3
-      || body.kinds.some(k => !['text', 'order', 'crop'].includes(k))
+  if (!Array.isArray(body.kinds) || !body.kinds.length || body.kinds.length > 2
+      || body.kinds.some(k => !['text', 'order'].includes(k))
       || new Set(body.kinds).size !== body.kinds.length) fail('QUICK_INVALID_REQUEST')
 }
 function publicQuote(q) {
@@ -52,43 +52,70 @@ async function issue(fingerprint, body) {
     purgeAt: new Date(expiresAt.getTime() + 24 * 60 * 60 * 1000) })
   return publicQuote(q)
 }
-function unavailable() {
-  return { status: 'unavailable', code: 'QUICK_EXECUTION_UNAVAILABLE',
-    usage_status: 'not_sent', creditCharged: 0 }
+// Lazy reservation import avoids its quoteHash dependency cycle.
+const Device = require('../models/Device')
+const contract = require('./quick-execution-contract')
+const gateway = require('./ai-gateway.service')
+function receipt(m) {
+  const b = JSON.parse(m.binding)
+  const state = m.state
+  return { status: state === 'result' ? 'completed' : state === 'released' ? 'released' : state === 'reserved' ? 'reserved' : 'usage_unknown',
+    jobId: m.jobId, quoteId: m.quoteId, consentId: b[6], quote_sha256: b[7],
+    input_sha256: b[2], scope_sha256: b[3], kinds: b[4],
+    priceVox: m.amount, maxChargeVox: m.amount, reservedVox: state === 'released' ? 0 : m.amount,
+    creditCharged: state === 'result' ? m.amount : state === 'released' ? 0 : null,
+    usage_status: state === 'result' ? 'completed' : ['reserved', 'released'].includes(state) ? 'not_sent' : 'unknown',
+    response: state === 'result' ? m.result : null }
+}
+async function lookup(fingerprint, jobId) {
+  if (typeof jobId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(jobId)) fail('QUICK_INVALID_REQUEST')
+  const d = await Device.findOne({ fingerprint }).select('+quickWalletOps').lean()
+  return (d?.quickWalletOps || []).find(m => m.jobId === jobId)
+}
+async function status(fingerprint, body) {
+  closed(body, ['jobId'])
+  // Scoped repair only: never claim, release, resolve unknown or dispatch.
+  const m = await lookup(fingerprint, body.jobId)
+  if (!m) fail('QUICK_RESERVATION_NOT_FOUND', 404)
+  await require('./quick-reservation.service').reconcile(fingerprint)
+  return receipt(await lookup(fingerprint, body.jobId))
 }
 async function consume(fingerprint, body) {
-  closed(body, [...fields, 'quoteId', 'consent'])
-  binding(body, fingerprint)
+  closed(body, ['request', 'quoteId', 'consent'])
   closed(body.consent, ['consentId', 'quote_sha256', 'jobId', 'accepted'])
-  const c = body.consent
-  for (const v of [body.quoteId, c.consentId, c.jobId]) {
-    if (typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(v)) fail('QUICK_INVALID_REQUEST')
+  for (const value of [body.quoteId, body.consent.consentId, body.consent.jobId]) {
+    if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(value)) fail('QUICK_INVALID_REQUEST')
   }
-  if (c.accepted !== true) fail('QUICK_CONSENT_REQUIRED')
-  const q = await Quote.findOne({ quoteId: body.quoteId, fingerprint }).lean()
-  if (!q) fail('QUICK_QUOTE_NOT_FOUND', 404)
-  if (q.expiresAt.getTime() <= Date.now()) fail('QUICK_QUOTE_EXPIRED', 409)
-  if (q.task !== body.task || q.input_sha256 !== body.input_sha256
-      || q.scope_sha256 !== body.scope_sha256
-      || JSON.stringify(q.kinds) !== JSON.stringify([...body.kinds].sort())
-      || c.quote_sha256 !== quoteHash(q)) fail('QUICK_BINDING_MISMATCH', 409)
-  const price = await pricing()
-  if (price !== q.priceVox || q.priceVox !== q.maxChargeVox) fail('QUICK_PRICE_CHANGED', 409)
-  // This is ONLY an unavailable receipt, not a reservation or permission to bill.
-  // Do not put provider calls after this CAS: real execution needs a capped billing state machine.
-  let won
+  if (body.consent.accepted !== true || typeof body.consent.quote_sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(body.consent.quote_sha256)) fail('QUICK_CONSENT_REQUIRED')
+  const r = contract.metadata(body.request, fingerprint)
+  const b = Object.fromEntries(fields.map(k => [k, r[k]]))
+  Object.assign(b, { quoteId: body.quoteId, consent: body.consent })
+  const reservations = require('./quick-reservation.service')
+  // Existing exact binding replay bypasses expiry/off/quota and never sends.
+  const existing = await lookup(fingerprint, body.consent?.jobId)
+  if (existing) return receipt(await reservations.reserve(fingerprint, b))
+  // All configuration and quota checks occur before money/dispatch.
+  await pricing()
+  const execute = await gateway.prepareQuick()
+  await require('./quick-execution-quota').admit(fingerprint, body.consent?.jobId)
+  let m = await reservations.reserve(fingerprint, b)
+  if (m.state !== 'reserved') return receipt(m)
   try {
-    won = await Quote.findOneAndUpdate({ _id: q._id, state: 'issued', expiresAt: { $gt: new Date() } },
-      { $set: { state: 'consumed', jobId: c.jobId, consentId: c.consentId } }, { new: true }).lean()
-  } catch (err) {
-    if (err.code === 11000) fail('QUICK_JOB_CONFLICT', 409)
-    throw err
+    const c = await reservations.claimDispatch(fingerprint, m.jobId)
+    if (!c.changed || c.reservation.state !== 'dispatch_claimed') return receipt(c.reservation)
+    const result = await execute(r)
+    const checked = contract.output(result.content, r, m.amount)
+    return receipt((await reservations.recordResult(fingerprint, m.jobId, checked)).reservation)
+  } catch (error) {
+    // Lost claim acknowledgement may already be durable. Never send from catch.
+    m = await lookup(fingerprint, m.jobId)
+    if (m?.state === 'dispatch_claimed') {
+      await reservations.markUsageUnknown(fingerprint, m.jobId)
+    } else if (m?.state === 'reserved') {
+      await reservations.release(fingerprint, m.jobId)
+    }
+    if (m) return receipt(await lookup(fingerprint, m.jobId))
+    throw error
   }
-  if (!won) {
-    const current = await Quote.findById(q._id).lean()
-    if (!current || current.expiresAt.getTime() <= Date.now()) fail('QUICK_QUOTE_EXPIRED', 409)
-    if (current.jobId !== c.jobId || current.consentId !== c.consentId) fail('QUICK_QUOTE_USED', 409)
-  }
-  return unavailable()
 }
-module.exports = { issue, consume, quoteHash, ENABLED, PRICE }
+module.exports = { issue, consume, status, quoteHash, ENABLED, PRICE }

@@ -17,6 +17,9 @@ const deviceSchema = new mongoose.Schema({
   contactEmail: { type: String, default: '' },
   appVersion: { type: String, default: '' },
   balance: { type: Number, default: 0 },
+  // Server-only atomic financial evidence. Bounded by quick-reservation.service;
+  // never accept from HTTP, expose in device responses, or TTL/delete markers.
+  quickWalletOps: { type: [mongoose.Schema.Types.Mixed], default: undefined, select: false },
   status: { type: String, enum: ['active', 'blocked'], default: 'active' },
   blockedReason: { type: String, default: '' },
   tokenVersion: { type: Number, default: 0 },
