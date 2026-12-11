@@ -81,3 +81,78 @@ def _seg_id(segment: dict) -> float:
         return float(raw)
     except (TypeError, ValueError):
         return float("inf")
+
+
+def exception_queue(report: object, verdict=None, *, thresholds=None,
+                    require_measurement_evidence: bool = False) -> dict:
+    """Pure, unwired adapter for the current issue-only report contract.
+
+    Supply the StrictQualityVerdict and the same thresholds/measurement policy
+    used by its caller, or omit verdict to evaluate here. IDs are stable within
+    one report/project: callers must namespace them with their own project ID.
+    Evidence refs are JSON pointers into the supplied report/verdict. Actions
+    are manual review suggestions, never execution or paid retry authorization.
+    Acceptance covers gate metrics only, never natural speech or translation.
+    """
+    import json
+    from autodub.quality_gate import StrictQualityVerdict, evaluate_strict
+
+    checked = evaluate_strict(
+        report, thresholds,
+        require_measurement_evidence=require_measurement_evidence)
+    invalid = checked.status == "not_evaluated"
+    if verdict is not None:
+        invalid |= (not isinstance(verdict, StrictQualityVerdict)
+                    or verdict.status != checked.status)
+    status = "not_evaluated" if invalid else checked.status
+    records = {}
+
+    def add(code, segment_id, action, refs, severity="warning"):
+        # Preserve int/string identity; invalid/missing identifiers stay project-level.
+        if type(segment_id) not in (int, str) or segment_id == "":
+            segment_id = None
+        identity = json.dumps([code, segment_id], ensure_ascii=True,
+                              separators=(",", ":"))
+        record = records.setdefault(identity, {
+            "id": identity, "code": code,
+            "scope": "project" if segment_id is None else "segment",
+            "segment_ids": [] if segment_id is None else [segment_id],
+            "severity": severity, "recommended_action": action,
+            "evidence_refs": [],
+        })
+        record["evidence_refs"] = sorted(set(record["evidence_refs"]) | set(refs))
+
+    if invalid:
+        add("invalid_evidence", None, "inspect_report", ["report", "verdict"], "error")
+    else:
+        for index, row in enumerate(report["per_segment"]):
+            for field, action in (
+                ("shift_s", "review_timing"),
+                ("overlap_prev_s", "review_timing"),
+                ("atempo", "review_timing"),
+                ("over_budget_chars", "inspect_report"),
+                ("speed_fallback", "inspect_report"),
+                ("postprocess_fallback", "inspect_report"),
+            ):
+                if field in row:
+                    add(field, row.get("id"), action,
+                        [f"report#/per_segment/{index}/{field}"])
+        if status in {"warn", "fail"}:
+            add("quality_" + status, None, "inspect_report",
+                ["report#/summary"], "error" if status == "fail" else "warning")
+    return {
+        "schema_version": 1,
+        "summary": {
+            "quality_status": status,
+            "acceptance": {"pass": "accepted", "warn": "review_required",
+                           "fail": "rejected", "not_evaluated": "unknown"}[status],
+            "acceptance_scope": "gate_metrics_only",
+            "measurement_policy": "required" if require_measurement_evidence else "not_required",
+            "render_completion": "unknown",
+            "natural_speech": "not_evaluated",
+            "translation_fidelity": "not_evaluated",
+            "voice_identity": "unknown",
+            "cache_identity": "unknown",
+        },
+        "exceptions": [records[key] for key in sorted(records)],
+    }

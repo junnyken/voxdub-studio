@@ -131,3 +131,47 @@ def test_native_acceptance_sequential_dpi_owned_tree_deadline():
     assert 'ThreadPool' not in code and 'continue-on-error' not in step
     upload = text.split('      - name: Upload logs and evidence including failures', 1)[1]
     assert 'if: always()' in upload and 'ci-quick/**' in upload
+
+
+def test_integrated_source_allowlist_native_and_failure_evidence():
+    text = WORKFLOW.read_text(encoding='utf-8')
+    step = text.split('      - name: Integrated source regression ', 1)[1].split('      - name:', 1)[0]
+    expected = {
+        'tests/test_cli_script_flow_draft.py',
+        'tests/test_cli_script_flow_fit.py',
+        'tests/test_cli_script_flow_preview.py',
+        'tests/test_cli_strict_quality.py',
+        'tests/test_editor_navigation_bridge.py',
+        'tests/test_editor_real_playback.py',
+        'tests/test_exception_queue.py',
+        'tests/test_final_mux_evidence.py',
+        'tests/test_flow_draft_adapter.py',
+        'tests/test_flow_draft_panel.py',
+        'tests/test_flow_fit_controls.py',
+        'tests/test_flow_preview_panel.py',
+        'tests/test_guided_script_flow.py',
+        'tests/test_guided_script_flow_draft.py',
+        'tests/test_guided_script_flow_presentation.py',
+        'tests/test_guided_script_flow_preview.py',
+        'tests/test_guided_script_flow_tts_fit.py',
+        'tests/test_merge_measurement.py',
+        'tests/test_qapp_teardown.py',
+        'tests/test_quality_exception_ui.py',
+        'tests/test_quality_gate_strict.py',
+        'tests/test_resume_voice_identity.py',
+        'tests/test_timing_measurement_evidence.py',
+    }
+    assert set(re.findall(r'tests/test_\w+\.py', step)) == expected
+    assert 'QT_QPA_PLATFORM: windows' in step
+    assert 'timeout-minutes: 6' in step
+    assert 'not frozen or human acceptance' in step
+    assert '--junitxml=ci-quick/integrated-source-junit.xml' in step
+    assert 'Tee-Object ci-quick/integrated-source-tests.log' in step
+    assert 'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }' in step
+    assert not re.search(r'continue-on-error|--ignore|--deselect|offscreen', step)
+    args = step.split('python -m pytest ', 1)[1].split('2>&1', 1)[0]
+    assert not re.search(r'(^|\s)-[km]\s', args)
+    assert 'Build actual offline candidate from existing spec' in text
+    assert 'Frozen QUICK smoke with owned process-tree deadline' in text
+    upload = text.split('      - name: Upload logs and evidence including failures', 1)[1]
+    assert 'if: always()' in upload and 'ci-quick/**' in upload

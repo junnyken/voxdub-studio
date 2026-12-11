@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import hashlib
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -18,6 +19,8 @@ from PySide6.QtWidgets import (
 
 from autodub.workdir import data_path
 from autodub_gui import icons, tokens
+from autodub_gui.quality_copy import COPY
+from autodub_gui.quality_review import review_report
 from autodub_gui.pages import BasePage
 from autodub_gui.ui.buttons import GhostButton
 from autodub_gui.ui.cards import Card, StatCard
@@ -40,6 +43,9 @@ class QualityPage(BasePage):
         self._settings_provider = settings_provider
         self._projects: list = []
         self._current_report: dict = {}
+        self._report_work_dir = ""
+        self._report_digest = ""
+        self._read_state = ""
         self._build()
 
     def _build(self) -> None:
@@ -48,7 +54,7 @@ class QualityPage(BasePage):
                                 tokens.SP_6, tokens.SP_6)
         root.setSpacing(tokens.SP_4)
 
-        title = QLabel("Báo cáo chất lượng")
+        title = QLabel(COPY["title"])
         title.setObjectName("pageTitle")
         root.addWidget(title)
 
@@ -108,6 +114,7 @@ class QualityPage(BasePage):
         if not os.path.isabs(output_dir):
             output_dir = os.path.join(app_root(), output_dir)
 
+        scan_failed = False
         try:
             all_projects = scan(output_dir, use_cache=True)
         except Exception as e:  # noqa: BLE001 — trang vẫn mở được
@@ -115,21 +122,23 @@ class QualityPage(BasePage):
             # người dùng không thể phân biệt, nên phải có dấu vết (V93).
             logger.warning(f"Không quét được danh sách dự án ({e})")
             all_projects = []
+            scan_failed = True
 
         # Lọc chỉ những dự án có quality_report.json
         self._projects = []
         for p in all_projects:
             qr_path = data_path(p.work_dir, "quality_report.json")
-            if os.path.isfile(qr_path):
-                self._projects.append(p)
+            self._projects.append(p)
 
         self._loading.setVisible(False)
 
         if not self._projects:
-            empty = EmptyState(
-                "Chưa có báo cáo nào",
-                "Tạo và hoàn thành một dự án để xem báo cáo chất lượng tại đây.")
-            self._body_layout.insertWidget(0, empty)
+            self.project_combo.clear()
+            self._current_report = {}
+            self._report_work_dir = ""
+            self._report_digest = ""
+            self._read_state = "denied" if scan_failed else "missing"
+            self._render_report()
             return
 
         # Sort mới nhất trước
@@ -154,44 +163,61 @@ class QualityPage(BasePage):
             self._load_report(work_dir)
 
     def _load_report(self, work_dir: str) -> None:
-        qr_path = data_path(work_dir, "quality_report.json")
+        self._current_report = {}
+        self._review_status = "not_evaluated"
+        self._report_work_dir = work_dir
+        self._report_digest = ""
+        self._read_state = "loading"
+        self._render_report()
         try:
-            with open(qr_path, encoding="utf-8") as f:
-                self._current_report = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            self._current_report = {}
-
+            with open(data_path(work_dir, "quality_report.json"), "rb") as stream:
+                raw = stream.read()
+            self._report_digest = hashlib.sha256(raw).hexdigest()
+            value = json.loads(raw)
+            if not isinstance(value, dict):
+                raise ValueError("report must be an object")
+            self._current_report = value
+            self._read_state = ""
+        except FileNotFoundError:
+            self._read_state = "missing"
+        except (ValueError, UnicodeError):
+            self._read_state = "invalid"
+        except OSError:
+            self._read_state = "denied"
         self._render_report()
 
     def _render_report(self) -> None:
         """Hiển thị nội dung báo cáo."""
-        # Xóa widget cũ (trừ loading và stretch cuối)
+        # Hide immediately: deleteLater only removes widgets on a later event turn.
+        # Keep the scan indicator owned by the body for subsequent scans.
         while self._body_layout.count() > 1:
             item = self._body_layout.takeAt(0)
             w = item.widget()
-            if w and w is not self._loading:
-                w.deleteLater()
+            if w:
+                w.hide()
+                if w is not self._loading:
+                    w.deleteLater()
+        self._loading.hide()
 
-        if not self._current_report:
-            err = EmptyState("Báo cáo không hợp lệ",
-                             "Không đọc được dữ liệu từ quality_report.json.")
-            self._body_layout.insertWidget(0, err)
+        if self._read_state:
+            self._body_layout.insertWidget(0, EmptyState(COPY[self._read_state], "quality_report.json"))
             return
 
-        summary = self._current_report.get("summary", {})
         translate_usage = self._current_report.get("translate_usage", {})
         per_segment = self._current_report.get("per_segment", [])
+        per_segment = [r for r in per_segment if isinstance(r, dict)] if isinstance(per_segment, list) else []
         # mini-spec V29 (docs/PLAN.md, Phase G) — trace của
         # translate_review.py, trước đây tự động chạy nhưng kết quả
         # "biến mất" sau khi xong, không ai thấy được nó đã làm gì.
         review_trace = self._current_report.get("translate_review", [])
+        review_trace = [r for r in review_trace if isinstance(r, dict)] if isinstance(review_trace, list) else []
 
         # Thẻ tổng quan
-        overview = self._build_overview(summary)
+        overview = self._build_exception_review()
         self._body_layout.insertWidget(0, overview)
 
         # Thẻ token dịch (nếu có)
-        if translate_usage and any(translate_usage.values()):
+        if isinstance(translate_usage, dict) and any(translate_usage.values()):
             token_card = self._build_token_card(translate_usage)
             self._body_layout.insertWidget(1, token_card)
 
@@ -200,11 +226,6 @@ class QualityPage(BasePage):
         # Video 300 câu có thể ra 40 dòng "cần xem lại", và người dùng không
         # biết bắt đầu từ đâu — bảng liệt kê đủ nhưng không trả lời được câu
         # hỏi thật sự của họ: "sửa cái nào trước?".
-        top = self._build_top_issues(per_segment)
-        if top is not None:
-            self._body_layout.insertWidget(
-                2 if translate_usage else 1, top)
-
         # Bảng chi tiết các câu có vấn đề
         if per_segment:
             table = self._build_segment_table(per_segment)
@@ -214,6 +235,95 @@ class QualityPage(BasePage):
         if review_trace:
             review_table = self._build_review_table(review_trace)
             self._body_layout.insertWidget(self._body_layout.count() - 1, review_table)
+
+    def _build_exception_review(self) -> QWidget:
+        card = Card(padding=tokens.SP_4, spacing=tokens.SP_3)
+        card.add_header(COPY['scope'])
+        for text in ('gate_metrics_only', COPY['naturalness'], COPY['translation']):
+            label = QLabel(text)
+            label.setWordWrap(True)
+            card.body.addWidget(label)
+        try:
+            verdict, queue, policy = review_report(self._current_report, self._settings_provider())
+        except (AttributeError, TypeError, ValueError):
+            from autodub.quality_gate import StrictQualityVerdict
+            from autodub.quality_rank import exception_queue
+            verdict = StrictQualityVerdict('not_evaluated', [COPY['missing']])
+            queue, policy = exception_queue(None), {}
+        self._review_status = verdict.status
+        label = QLabel(COPY['policy'] + '\n' + json.dumps(policy, ensure_ascii=False)
+                       + '\n' + COPY['provenance'])
+        label.setWordWrap(True)
+        card.body.addWidget(label)
+        state = (COPY['partial'] if self._current_report else COPY['missing']) if verdict.status == 'not_evaluated' else (
+            COPY['empty'] if not queue['exceptions'] else COPY['queue'])
+        self.review_state = QLabel(state + ' · ' + verdict.status)
+        self.review_state.setWordWrap(True)
+        card.body.addWidget(self.review_state)
+        label = QLabel('\n'.join(verdict.reasons))
+        label.setWordWrap(True)
+        card.body.addWidget(label)
+        self._exceptions = queue['exceptions']
+        self.exception_table = QTableWidget(len(self._exceptions), 3)
+        self.exception_table.setHorizontalHeaderLabels(['Câu', 'Vấn đề', 'Nội dung'])
+        self.exception_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.exception_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.exception_table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.exception_table.verticalHeader().setVisible(False)
+        for row, record in enumerate(self._exceptions):
+            target = record['segment_ids']
+            values = (str(target[0]) if target else COPY['project'], record['code'],
+                      '\n'.join(record['evidence_refs']))
+            for col, value in enumerate(values):
+                self.exception_table.setItem(row, col, QTableWidgetItem(value))
+        self.exception_table.horizontalHeader().setStretchLastSection(True)
+        self.exception_table.setMinimumHeight(_TABLE_MIN_H)
+        self.exception_table.itemSelectionChanged.connect(self._select_exception)
+        columns = QHBoxLayout()
+        columns.setSpacing(tokens.SP_3)
+        columns.addWidget(self.exception_table, 1)
+        detail = Card(padding=tokens.SP_3, spacing=tokens.SP_2)
+        detail.add_header(COPY['detail'])
+        columns.addWidget(detail, 1)
+        card.body.addLayout(columns)
+        self.exception_detail = QLabel(COPY['select'])
+        self.exception_detail.setWordWrap(True)
+        self.exception_detail.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        detail.body.addWidget(self.exception_detail)
+        self.open_sentence = GhostButton(COPY['open'])
+        self.open_sentence.setEnabled(False)
+        self.open_sentence.clicked.connect(self._open_exception)
+        detail.body.addWidget(self.open_sentence)
+        return card
+
+    def _select_exception(self) -> None:
+        row = self.exception_table.currentRow()
+        self.open_sentence.setEnabled(False)
+        if not 0 <= row < len(self._exceptions):
+            return
+        record = self._exceptions[row]
+        self.exception_detail.setText(json.dumps(record, ensure_ascii=False, indent=2))
+        self.exception_detail.setFocus()
+        ids = record['segment_ids']
+        self.open_sentence.setEnabled(bool(ids) and type(ids[0]) in (int, str))
+
+    def _open_exception(self) -> None:
+        row = self.exception_table.currentRow()
+        if not 0 <= row < len(self._exceptions):
+            return
+        ids = self._exceptions[row]['segment_ids']
+        if not ids or type(ids[0]) not in (int, str):
+            return
+        try:
+            with open(data_path(self._report_work_dir, 'quality_report.json'), 'rb') as stream:
+                digest = hashlib.sha256(stream.read()).hexdigest()
+        except OSError:
+            digest = ''
+        if (not digest or digest != self._report_digest
+                or self._current_work_dir() != self._report_work_dir):
+            TOASTS.warn(COPY['stale'])
+            return
+        self._open_in_editor(ids[0])
 
     def _build_overview(self, summary: dict) -> QWidget:
         card = Card(padding=tokens.SP_4, spacing=tokens.SP_3)
@@ -226,17 +336,17 @@ class QualityPage(BasePage):
 
         stats = [
             ("Tổng số câu", icons.layers, tokens.TEXT_SECONDARY,
-             str(summary.get("segments_total", 0))),
+             str(summary.get("segments_total", "—"))),
             ("Câu không có vấn đề", icons.check, tokens.SUCCESS,
-             str(summary.get("segments_ok", 0))),
+             str(summary.get("segments_ok", "—"))),
             ("Câu bị dời chỗ", icons.merge, tokens.WARNING,
-             str(summary.get("segments_shifted", 0))),
+             str(summary.get("segments_shifted", "—"))),
             ("Câu bị đọc nhanh lên", icons.waveform, tokens.ACCENT_BLUE,
-             str(summary.get("segments_compressed", 0))),
+             str(summary.get("segments_compressed", "—"))),
             ("Câu chồng tiếng", icons.warning, tokens.DANGER,
-             str(summary.get("segments_overlapped", 0))),
+             str(summary.get("segments_overlapped", "—"))),
             ("Câu dịch quá dài", icons.edit, tokens.ACCENT_PURPLE,
-             str(summary.get("segments_over_budget", 0))),
+             str(summary.get("segments_over_budget", "—"))),
         ]
 
         for i, (label, icon_fn, color, value) in enumerate(stats):
@@ -299,7 +409,7 @@ class QualityPage(BasePage):
 
             btn = GhostButton("Mở để sửa")
             btn.setToolTip("Mở dự án này trong Trình chỉnh sửa để sửa câu đó")
-            btn.clicked.connect(self._open_in_editor)
+            btn.clicked.connect(lambda _checked=False, sid=seg.get("id"): self._open_in_editor(sid))
             row.addWidget(btn)
 
             holder = QWidget()
@@ -313,7 +423,7 @@ class QualityPage(BasePage):
         """Thư mục dự án đang xem — lấy từ chính ô chọn dự án ở đầu trang."""
         return str(self.project_combo.currentData() or "")
 
-    def _open_in_editor(self) -> None:
+    def _open_in_editor(self, segment_id=None) -> None:
         """Mở dự án đang xem trong Trình chỉnh sửa.
 
         Đi qua cửa sổ chính (`open_editor`) chứ không tự dựng editor: chỉ có
@@ -325,7 +435,10 @@ class QualityPage(BasePage):
             return
         window = self.window()
         if hasattr(window, "open_editor"):
-            window.open_editor(work_dir)
+            if segment_id is None:
+                window.open_editor(work_dir)
+            else:
+                window.open_editor(work_dir, segment_id)
         else:
             TOASTS.warn("Không mở được Trình chỉnh sửa từ đây.")
 
@@ -364,7 +477,7 @@ class QualityPage(BasePage):
             values = (str(seg.get("id", "")), start_text,
                       ", ".join(issues) or "—", seg.get("text", ""))
             for col, text in enumerate(values):
-                table.setItem(i, col, QTableWidgetItem(text))
+                table.setItem(i, col, QTableWidgetItem(str(text) if text is not None else "—"))
 
         table.resizeColumnsToContents()
         table.horizontalHeader().setStretchLastSection(True)
@@ -402,7 +515,7 @@ class QualityPage(BasePage):
                      entry.get("before", ""), entry.get("after", ""),
                      improved_text)
             for col, text in enumerate(values):
-                table.setItem(i, col, QTableWidgetItem(text))
+                table.setItem(i, col, QTableWidgetItem(str(text) if text is not None else "—"))
 
         table.resizeColumnsToContents()
         table.horizontalHeader().setStretchLastSection(True)

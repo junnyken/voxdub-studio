@@ -82,7 +82,7 @@ def _probe(path: str) -> dict[str, Any]:
         return {"ok": False, "error": "ffprobe chưa được tìm thấy"}
     code, out, err = _run_text([
         exe, "-v", "error", "-show_entries",
-        "format=duration,size:stream=index,codec_type,codec_name,width,height,sample_rate,channels",
+        "format=format_name,duration,size,start_time:stream=index,codec_type,codec_name,width,height,sample_rate,channels,duration,start_time,time_base,duration_ts,nb_frames,avg_frame_rate,r_frame_rate",
         "-of", "json", path,
     ])
     if code != 0:

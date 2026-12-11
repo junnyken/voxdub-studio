@@ -46,6 +46,32 @@ if not os.environ.get("QT_QPA_PLATFORM") and not (
 NETWORK_ENV_VARS = ("VOXDUB_API_URL", "VOXDUB_API_KEY")
 
 
+@pytest.fixture(scope="session")
+def qapp():
+    """Keep one QApplication alive until all Qt fixtures have been torn down."""
+    import gc
+
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtWidgets import QApplication
+    from shiboken6 import isValid
+
+    app = QApplication.instance() or QApplication([])
+    yield app
+    # Owners must stop/join workers and release media in their fixture teardown.
+    # Deliver their pending deletions before taking a snapshot of survivors.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    # Signal callbacks can retain pages/host doubles in Python cycles. Destroy
+    # the C++ widgets deterministically before Python collects those cycles.
+    # Never close arbitrary widgets here: closeEvent is a user workflow (dirty
+    # pages can open modal confirmations after their test patches are gone).
+    for widget in app.topLevelWidgets():
+        if isValid(widget):
+            widget.deleteLater()
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    app.processEvents()
+    gc.collect()
+
+
 @pytest.fixture(autouse=True)
 def _no_accidental_network(monkeypatch):
     for name in NETWORK_ENV_VARS:

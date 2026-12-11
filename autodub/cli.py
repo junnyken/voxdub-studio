@@ -18,7 +18,9 @@ Mã thoát: 0 = thành công; 1 = lỗi pipeline (hoặc có video batch thất 
 2 = lỗi tham số dòng lệnh (bao gồm tên giọng không có trong danh mục);
 3 = ``--quality-gate`` bật và video "fail" ngưỡng chất lượng (chỉ với
 ``dub`` — ``batch`` ghi verdict vào ``batch_state.json`` thay vì đổi exit
-code, xem mini-spec V23 trong docs/PLAN.md).
+code, xem mini-spec V23 trong docs/PLAN.md). Strict opt-in returns 3 for
+fail/not_evaluated in dub or batch (including no successful batch entries);
+pipeline failures retain exit 1 priority. Render completion is unchanged.
 """
 from __future__ import annotations
 
@@ -33,7 +35,9 @@ from autodub.config import Settings
 from autodub.ffmpeg_deps import vao_duong_ffmpeg
 from autodub.pipeline import DubPipeline, DubRequest
 from autodub.progress import ProgressEvent
-from autodub.quality_gate import QualityThresholds, evaluate as evaluate_quality
+from autodub.quality_gate import (
+    QualityThresholds, evaluate as evaluate_quality, evaluate_strict,
+)
 
 
 class CliArgError(ValueError):
@@ -108,6 +112,9 @@ def _add_dub_request_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--quality-gate", action="store_true",
                         help="Đọc quality_report.json sau khi chạy xong, áp "
                              "ngưỡng pass/warn/fail (mini-spec V23)")
+    parser.add_argument("--strict-quality-gate", action="store_true",
+                        help="Kiểm tra với bằng chứng đo timing bắt buộc; thiếu bằng chứng "
+                             "hoặc vượt ngưỡng trả mã 3. Không chứng nhận toàn bộ video")
     parser.add_argument("--multi-speaker", action="store_true",
                         help="Tự tách giọng theo người nói, gán mỗi người 1 "
                              "giọng riêng (mini-spec V26 — cần cài trước qua "
@@ -146,6 +153,22 @@ def _load_quality_report(work_dir: str) -> dict:
             return json.load(f)
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def _strict_quality_review(report, verdict, thresholds, *, work_dir=None,
+                           fallback_identity=None) -> dict:
+    """Attach opaque project identity to the gate-only, manual review metadata."""
+    import hashlib
+    from autodub.quality_rank import exception_queue
+
+    identity = (["work_dir", os.path.normcase(os.path.abspath(work_dir))]
+                if work_dir else ["batch_entry", fallback_identity])
+    namespace = hashlib.sha256(json.dumps(identity, ensure_ascii=True).encode()).hexdigest()
+    review = exception_queue(report, verdict, thresholds=thresholds,
+                             require_measurement_evidence=True)
+    for record in review["exceptions"]:
+        record["id"] = namespace + ":" + record["id"]
+    return review
 
 
 def _cmd_dub(args: argparse.Namespace) -> int:
@@ -206,11 +229,17 @@ def _cmd_dub(args: argparse.Namespace) -> int:
         print(json.dumps(output, ensure_ascii=False))
         return 1
 
-    if args.quality_gate:
+    strict = getattr(args, "strict_quality_gate", False)
+    if args.quality_gate or strict:
         thresholds = QualityThresholds.from_settings(settings)
         quality_report = _load_quality_report(result.work_dir)
-        verdict = evaluate_quality(quality_report, thresholds)
+        verdict = (evaluate_strict(quality_report, thresholds,
+                                   require_measurement_evidence=True)
+                   if strict else evaluate_quality(quality_report, thresholds))
         output["quality"] = verdict.to_dict()
+        if strict:
+            output["quality_review"] = _strict_quality_review(
+                quality_report, verdict, thresholds, work_dir=result.work_dir)
         print(json.dumps(output, ensure_ascii=False))
         return 3 if not verdict.passed else 0
 
@@ -261,6 +290,42 @@ def _cmd_script_formula(args: argparse.Namespace) -> int:
     print(json.dumps({"status": "completed", "output": args.output,
                       "formula": formula["formula"],
                       "confidence": formula["confidence"]}, ensure_ascii=False))
+    return 0
+
+
+def _cmd_script_flow_draft(args: argparse.Namespace) -> int:
+    from autodub.guided_script_flow_cli import working_flow_draft
+
+    try:
+        result = working_flow_draft(**{key: getattr(args, key) for key in
+            ('operation', 'session', 'attachment', 'source', 'brief', 'preview',
+             'output', 'intent', 'draft', 'line_id', 'text', 'fill_content',
+             'voice', 'style', 'root', 'timeout_s')})
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
+        print(json.dumps({'status': 'failed', 'error': str(exc)}, ensure_ascii=False))
+        return 2 if args.operation == 'measure-fit' else 1
+    if args.operation == 'measure-fit':
+        print(json.dumps(result, ensure_ascii=False))
+        return {'measured_fit': 0, 'measured_overrun': 3, 'not_evaluated': 1}[result['status']]
+    print(json.dumps({'status': 'editable_draft', 'output': args.output,
+                      'draft_hash': result['draft_hash'], 'export_ready': False,
+                      'active_approval': False, 'validation_errors': result['validation_errors'],
+                      'line_ids': [line['line_id'] for line in result['lines']]}, ensure_ascii=False))
+    return 0
+
+
+def _cmd_script_flow_preview(args: argparse.Namespace) -> int:
+    from autodub.guided_script_flow_cli import import_flow_preview
+
+    try:
+        preview = import_flow_preview(**{key: getattr(args, key) for key in
+            ('session', 'artifact', 'source', 'brief', 'output', 'intent', 'attester', 'note', 'fill_content')})
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
+        print(json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False))
+        return 1
+    print(json.dumps({"status": "completed", "output": args.output,
+                      "readiness": preview['readiness'], "export_ready": False,
+                      "session_confirmations_reset": True}, ensure_ascii=False))
     return 0
 
 
@@ -470,8 +535,10 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
 
 
 def _apply_quality_gate_to_batch_state(state_path: str, output_dir: str | None,
-                                       target, settings: Settings) -> None:
-    """Ghi THÊM field ``quality`` vào mỗi video ``success`` trong
+                                       target, settings: Settings, strict: bool = False) -> bool:
+    """Return acceptance; no successful entries means False.
+
+    Ghi THÊM field ``quality`` vào mỗi video ``success`` trong
     ``batch_state.json`` — KHÔNG đổi field ``status`` hiện có (V23
     Constraint: logic resume của ``run_batch()`` phải tiếp tục đọc đúng
     ``status`` như trước, kể cả khi cờ này không được dùng ở lần chạy kế).
@@ -482,21 +549,34 @@ def _apply_quality_gate_to_batch_state(state_path: str, output_dir: str | None,
         with open(state_path, encoding="utf-8") as f:
             state = json.load(f)
     except (OSError, json.JSONDecodeError):
-        return
+        return False
 
     output_base = output_dir or DubPipeline(settings).default_output_dir(target)
     thresholds = QualityThresholds.from_settings(settings)
     changed = False
-    for entry in state.get("videos", []):
-        if entry.get("status") != "success" or not entry.get("output_folder"):
+    accepted = True
+    for index, entry in enumerate(state.get("videos", [])):
+        if entry.get("status") != "success":
             continue
-        work_dir = os.path.join(output_base, entry["output_folder"])
-        verdict = evaluate_quality(_load_quality_report(work_dir), thresholds)
+        if not strict and not entry.get("output_folder"):
+            continue
+        work_dir = (os.path.join(output_base, entry["output_folder"])
+                    if entry.get("output_folder") else None)
+        report = _load_quality_report(work_dir) if work_dir else {}
+        verdict = (evaluate_strict(report, thresholds, require_measurement_evidence=True)
+                   if strict else evaluate_quality(report, thresholds))
+        accepted = accepted and verdict.passed
         entry["quality"] = verdict.to_dict()
+        if strict:
+            entry["quality_review"] = _strict_quality_review(
+                report, verdict, thresholds, work_dir=work_dir,
+                fallback_identity=[os.path.normcase(os.path.abspath(state_path)),
+                                   index, entry.get("video_url")])
         changed = True
 
     if changed:
         save_json_atomic(state, state_path)
+    return changed and accepted
 
 
 def _cmd_cloud_batch(args: argparse.Namespace) -> int:
@@ -628,13 +708,25 @@ def _cmd_batch(args: argparse.Namespace) -> int:
         max_retries=(args.max_retries if args.max_retries is not None
                     else DEFAULT_MAX_RETRIES))
 
-    if args.quality_gate:
+    strict = getattr(args, "strict_quality_gate", False)
+    quality_accepted = False
+    # Empty input leaves old state on disk; do not evaluate that stale selection.
+    if strict and summary.total > 0:
+        quality_accepted = _apply_quality_gate_to_batch_state(
+            resolved_state_path, args.output_dir, target, settings, strict=True)
+    elif args.quality_gate and not strict:
         _apply_quality_gate_to_batch_state(
             resolved_state_path, args.output_dir, target, settings)
+    if strict and not quality_accepted:
+        print("Strict quality gate chưa đạt: kiểm tra quality trong state; cần ít nhất "
+              "một mục success có quality_report.json với bằng chứng đo đầy đủ. "
+              "Chạy lại các mục thiếu bằng chứng.", file=sys.stderr)
 
     print(json.dumps({"total": summary.total, "success": summary.success,
                       "failed": summary.failed, "skipped": summary.skipped}))
-    return 0 if summary.failed == 0 else 1
+    if summary.failed:
+        return 1
+    return 3 if strict and not quality_accepted else 0
 
 
 def _cmd_transcribe(args: argparse.Namespace) -> int:
@@ -913,6 +1005,33 @@ def build_parser() -> argparse.ArgumentParser:
     script_formula.add_argument("--input", required=True)
     script_formula.add_argument("--output", required=True)
     script_formula.set_defaults(func=_cmd_script_formula)
+
+    flow_draft = sub.add_parser('script-flow-draft', help='Local editable draft; no approval/export')
+    flow_draft.add_argument('operation', choices=['create', 'edit', 'validate', 'measure-fit'])
+    for flag in ('session', 'attachment', 'source', 'brief', 'preview', 'output'):
+        flow_draft.add_argument('--' + flag, required=True)
+    flow_draft.add_argument('--intent', required=True, choices=['brand_rewrite'])
+    flow_draft.add_argument('--draft')
+    flow_draft.add_argument('--line-id')
+    flow_draft.add_argument('--text')
+    flow_draft.add_argument('--voice', help='measure-fit: explicit installed local voice')
+    flow_draft.add_argument('--style', choices=['tu_nhien', 'tin_tuc', 'doc_truyen'])
+    flow_draft.add_argument('--root', help='measure-fit: local application installation root')
+    flow_draft.add_argument('--timeout-s', type=float, help='measure-fit: required wall timeout, 0 < seconds <= 90')
+    flow_draft.add_argument('--fill-content', action='store_true')
+    flow_draft.epilog = ('measure-fit writes measurement only; exits: 0 fit, 3 overrun, '
+                         '1 unavailable/runtime error, 2 invalid input. No retries or approval. '
+                         'Legacy operations retain exit codes. Text <=300 chars; budget <=60s.')
+    flow_draft.set_defaults(func=_cmd_script_flow_draft)
+
+    flow_preview = sub.add_parser(
+        "script-flow-preview", help="Import H2 local → structural preview; không approval/export",
+        description="Local only. Media tối đa 64 MiB, JSON 5 MiB. Xóa active confirmations khi nạp session.")
+    for flag in ('session', 'artifact', 'source', 'brief', 'output', 'attester', 'note'):
+        flow_preview.add_argument('--' + flag, required=True)
+    flow_preview.add_argument('--intent', required=True, choices=['brand_rewrite'])
+    flow_preview.add_argument('--fill-content', action='store_true')
+    flow_preview.set_defaults(func=_cmd_script_flow_preview)
 
     script_generate = sub.add_parser(
         "script-generate", help="Sinh 3 script từ Product Brief + formula")

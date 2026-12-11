@@ -71,6 +71,9 @@ class VideoPlayer(QWidget):
         # trước là bản nháp thật của phụ đề chứ không phải một lớp chữ khác.
         self._style = normalize_style(None)
         self._build()
+        self._preview_timer = QTimer(self)
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.timeout.connect(self._pause_after_first_frame)
 
     # -- Dựng giao diện ------------------------------------------------
     def _build(self) -> None:
@@ -234,8 +237,7 @@ class VideoPlayer(QWidget):
         # Nếu chưa có source (release() đã gọi) thì bỏ qua.
         if self._source and not self.is_playing():
             self.player.play()
-            from PySide6.QtCore import QTimer
-            QTimer.singleShot(80, self._pause_after_first_frame)
+            self._preview_timer.start(80)
 
     def _pause_after_first_frame(self) -> None:
         """Dừng ngay sau khi frame đầu đã vẽ xong."""
@@ -277,6 +279,7 @@ class VideoPlayer(QWidget):
 
     def release(self) -> None:
         """Nhả tệp đang mở để Windows không khóa nó lại."""
+        self._preview_timer.stop()
         self._timer.stop()
         if self.player is not None:
             self.player.stop()
@@ -300,6 +303,7 @@ class VideoPlayer(QWidget):
 
     # -- Điều khiển ----------------------------------------------------
     def play(self) -> None:
+        self._preview_timer.stop()
         if self.player is not None and self._source:
             self.player.play()
 
@@ -318,6 +322,7 @@ class VideoPlayer(QWidget):
 
     def seek(self, seconds: float) -> None:
         """Nhảy tới một thời điểm, tính bằng giây."""
+        self._preview_timer.stop()
         if self.player is None:
             return
         target = max(0.0, min(seconds, self._duration or seconds))

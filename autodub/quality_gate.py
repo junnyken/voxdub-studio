@@ -13,6 +13,7 @@ là xong).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 
 
 @dataclass
@@ -96,3 +97,111 @@ def evaluate(report: dict, thresholds: QualityThresholds | None = None) -> Quali
             f"{total - segments_ok}/{total} câu có ghi chú (dưới mọi ngưỡng chặn)"])
 
     return QualityVerdict("pass", [])
+
+
+@dataclass
+class StrictQualityVerdict(QualityVerdict):
+    """Opt-in result: missing evidence must never authorize completion."""
+
+    @property
+    def passed(self) -> bool:
+        return self.status in {"pass", "warn"}
+
+
+def evaluate_strict(report: object,
+                    thresholds: QualityThresholds | None = None, *,
+                    require_measurement_evidence: bool = False) -> StrictQualityVerdict:
+    """Validate existing gate evidence before applying legacy thresholds.
+
+    Accepts a decoded JSON value (or None for unavailable/unreadable JSON).
+    Requires the six summary inputs read by evaluate and the producer's
+    issue-only per_segment list. Empty issue lists are valid for clean media;
+    they are NOT a list of all rendered segments. Optional review, usage,
+    separation, lipsync and extra timing counters are not prerequisites.
+
+    By default this validates the original completeness contract only.
+    New automation may opt into require_measurement_evidence: v1 requires
+    complete WAV-header input probes and uncompressed placement metrics.
+    This is not proof of final audio, translation fidelity or lip sync.
+    Zero segments remain not_evaluated (no successful no-speech state).
+    No existing CLI/batch caller opts into this function automatically.
+    """
+    reasons: list[str] = []
+
+    def missing(path: str, expectation: str) -> None:
+        reasons.append(f"{path}: {expectation}; regenerate quality_report.json.")
+
+    def finite_number(value: object) -> bool:
+        return (type(value) in (int, float)
+                and (type(value) is int or math.isfinite(value)))
+
+    if not isinstance(report, dict):
+        missing("report", "expected a JSON object with quality evidence")
+        return StrictQualityVerdict("not_evaluated", reasons)
+    summary = report.get("summary")
+    if not isinstance(summary, dict):
+        missing("summary", "expected an object with gate metrics")
+        return StrictQualityVerdict("not_evaluated", reasons)
+
+    counts = ("segments_total", "segments_ok", "segments_over_budget",
+              "segments_speed_fallback", "segments_postprocess_fallback")
+    for key in counts:
+        if type(summary.get(key)) is not int or summary[key] < 0:
+            missing(f"summary.{key}", "expected a nonnegative integer")
+    shift = summary.get("max_shift_s")
+    if not finite_number(shift) or shift < 0:
+        missing("summary.max_shift_s", "expected finite nonnegative seconds")
+    rows = report.get("per_segment")
+    if not isinstance(rows, list):
+        missing("per_segment", "expected the producer's issue list (may be empty)")
+    if reasons:
+        return StrictQualityVerdict("not_evaluated", reasons)
+
+    total = summary["segments_total"]
+    if total == 0:
+        missing("summary.segments_total",
+                "no segments evaluated; report cannot confirm valid no-speech media")
+    for key in counts[1:]:
+        if summary[key] > total:
+            missing(f"summary.{key}", "count exceeds segments_total")
+    if len(rows) != total - summary["segments_ok"]:
+        missing("per_segment", "issue count must equal segments_total minus segments_ok")
+
+    issue_numbers = ("shift_s", "overlap_prev_s", "atempo", "over_budget_chars")
+    issue_flags = ("speed_fallback", "postprocess_fallback")
+    for index, row in enumerate(rows):
+        path = f"per_segment[{index}]"
+        if not isinstance(row, dict):
+            missing(path, "expected an issue object")
+            continue
+        for key in issue_numbers:
+            if key in row and (not finite_number(row[key]) or row[key] <= 0):
+                missing(f"{path}.{key}", "expected a finite positive issue measurement")
+        for key in issue_flags:
+            if key in row and row[key] is not True:
+                missing(f"{path}.{key}", "expected true for a recorded fallback")
+        if not any(key in row for key in (*issue_numbers, *issue_flags)):
+            missing(path, "missing a supported timing, budget or fallback issue")
+
+    for count, issue in (("segments_over_budget", "over_budget_chars"),
+                         ("segments_speed_fallback", "speed_fallback"),
+                         ("segments_postprocess_fallback", "postprocess_fallback")):
+        observed = sum(isinstance(row, dict) and issue in row for row in rows)
+        if summary[count] != observed:
+            missing(f"summary.{count}", f"count disagrees with per_segment.{issue}")
+    if reasons:
+        return StrictQualityVerdict("not_evaluated", reasons)
+    if require_measurement_evidence:
+        from autodub.timing_evidence import timing_evidence_complete
+        container = report.get("measurement_evidence")
+        evidence = container.get("timing") if isinstance(container, dict) else None
+        timing = dict(summary, details=[
+            {k: v for k, v in row.items()
+             if k in ("id", "shift_s", "overlap_prev_s", "atempo")}
+            for row in rows if any(k in row for k in ("shift_s", "overlap_prev_s", "atempo"))])
+        if not timing_evidence_complete(timing, evidence, total):
+            missing("measurement_evidence.timing",
+                    "expected complete v1 measured uncompressed placement evidence")
+            return StrictQualityVerdict("not_evaluated", reasons)
+    verdict = evaluate(report, thresholds)
+    return StrictQualityVerdict(verdict.status, list(verdict.reasons))

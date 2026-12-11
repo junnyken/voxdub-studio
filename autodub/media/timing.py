@@ -24,6 +24,7 @@ tốn thêm một lệnh ffmpeg.
 from __future__ import annotations
 
 import os
+import math
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -46,6 +47,8 @@ class TimingReport:
     segments_overlapped: int = 0     # câu vẫn còn chồng sau mọi biện pháp
     total_overlap_s: float = 0.0
     details: list[dict] = field(default_factory=list)  # per-segment issues
+    # Only apply_soft_timing can attest WAV probes; arithmetic plans cannot.
+    measurement_evidence: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -56,6 +59,7 @@ class TimingReport:
             "segments_overlapped": self.segments_overlapped,
             "total_overlap_s": round(self.total_overlap_s, 3),
             "details": self.details,
+            "measurement_evidence": dict(self.measurement_evidence),
         }
 
 
@@ -157,8 +161,28 @@ def apply_soft_timing(
         max_atempo=settings.timing_max_atempo,
     )
 
+    # Deliberately narrow: input WAV-header durations + placement arithmetic,
+    # not a post-render audio/alignment measurement. Compression can fail or
+    # reuse output, so its planned metrics cannot certify rendered timing.
+    measured = sum(type(d) in (int, float) and math.isfinite(d) and d >= 0
+                   for d in durations)
+    starts_valid = all(type(s.get("start")) in (int, float)
+                       and math.isfinite(s["start"]) and s["start"] >= 0
+                       for s in segments)
+    report.measurement_evidence = {
+        "schema": "autodub.timing-evidence.v1",
+        "source": "input_wav_headers_uncompressed_placement",
+        "status": ("complete" if segments and measured == len(segments)
+                   and starts_valid and report.segments_compressed == 0
+                   else "incomplete"),
+        "segments_total": len(segments),
+        "segments_measured": measured,
+        "segment_ids": [s.get("id") for s in segments],
+    }
+
     needs_render = any(p["atempo"] > 1.0 for p in placements)
     out_dir = src_dir
+    outcomes = ["input_unchanged"] * len(segments)
     if needs_render:
         out_dir = ensure_dir(dst_dir)
 
@@ -166,6 +190,7 @@ def apply_soft_timing(
             seg = segments[i]
             src = seg_wav_path(src_dir, seg["id"])
             if not os.path.exists(src):
+                outcomes[i] = "missing_input"
                 return
             dst = os.path.join(out_dir, os.path.basename(src))
             atempo = placements[i]["atempo"]
@@ -176,23 +201,34 @@ def apply_soft_timing(
                 want = (durations[i] or 0.0) / atempo
                 have = wav_duration_s(dst) or -1.0
                 if abs(have - want) < 0.05:
+                    outcomes[i] = "reused_unverified"
                     return
             if atempo > 1.0:
-                apply_atempo(src, dst, atempo)
+                outcomes[i] = ("atempo_succeeded" if apply_atempo(src, dst, atempo)
+                               else "atempo_failed")
             else:
                 # Copy thay vì link: dst_dir có thể bị xoá độc lập.
                 shutil.copyfile(src, dst)
+                outcomes[i] = "copied"
 
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             list(pool.map(_one, range(len(segments))))
 
+    # Probe the exact directory returned to merge; never duration / atempo.
+    output_durations = [wav_duration_s(seg_wav_path(out_dir, s["id"]))
+                        for s in segments]
+    if needs_render:
+        from autodub.timing_evidence import postprocess_measurements
+        report.measurement_evidence = postprocess_measurements(
+            [s.get("id") for s in segments], placements, output_durations,
+            outcomes, settings.timing_min_gap_s)
+
     # Mutate start/end lên timeline THẬT (sau shift + nén) — SRT, merge và
     # total_duration cùng nhìn một sự thật. GIỮ NGUYÊN seg["duration"] (thời
     # lượng câu GỐC) — report/timing_guide vẫn so được dub với nguồn.
-    from autodub.media.audio import wav_duration_s as _dur
     for i, seg in enumerate(segments):
         t = placements[i]["start"]
-        final = _dur(seg_wav_path(out_dir, seg["id"])) or durations[i] or \
+        final = output_durations[i] or durations[i] or \
             float(seg.get("duration", 0) or 0)
         seg["start"] = round(t, 3)
         seg["end"] = round(t + final, 3)

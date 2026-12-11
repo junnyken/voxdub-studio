@@ -810,7 +810,7 @@ class DubPipeline:
         logger.info(f"Bắt đầu tạo giọng đọc cho {len(segments)} câu — "
                     "bước lâu nhất, tiến độ hiện ở khung bên trái...")
         seg_dir = ensure_dir(data_path(work_dir, "segments", create_dir=True))
-        self._ensure_render_mode(work_dir, seg_dir, target, req.voice)
+        self._ensure_render_mode(work_dir, seg_dir, target, req.voice, segments)
         self._apply_emotion_styles(segments, target, req.voice)
         tts_results = self._synthesize_segments(target, req.voice, segments,
                                                 seg_dir, synth=tts_synth)
@@ -921,11 +921,13 @@ class DubPipeline:
         logger.info("Đang ghép giọng đọc với nhạc nền...")
         merged_audio_path = data_path(work_dir, target.audio_name)
         from autodub.media.audio import merge_segments
+        merge_evidence = {}
         merge_segments(
             segments, merge_dir, merged_audio_path, total_duration,
             background_path=background_path,
             background_gain_db=background_gain_db,
             duck_voice_db=settings.bg_duck_voice_db,
+            evidence=merge_evidence,
         )
         rep.emit("merge_audio", "done", detail=merged_audio_path)
 
@@ -935,6 +937,7 @@ class DubPipeline:
         export_state = {
             "video_path": video_path,
             "merged_audio_path": merged_audio_path,
+            "merge_evidence": merge_evidence,
             "merge_dir": merge_dir,
             "deferred_speed": list(deferred_speed) if deferred_speed else None,
             "segments": segments,
@@ -1024,6 +1027,7 @@ class DubPipeline:
         render_opts["voice"] = voice_catalog.resolve(self.settings, req.voice,
                                                        target=target)
         dubbed_video_path = None
+        final_mux_measurement = {}
         if not req.skip_video:
             rep.check_cancelled()
             logger.info("=" * 60)
@@ -1070,6 +1074,7 @@ class DubPipeline:
             from autodub.media.video import merge_video
             merge_video(
                 lipsync_video_path, merged_audio_path, dubbed_video_path,
+                final_evidence=final_mux_measurement,
                 srt_path=burn_path,
                 subtitle_mode=req.subtitle_mode,
                 blur_regions=req.blur_regions,
@@ -1114,6 +1119,18 @@ class DubPipeline:
                                              review_trace=self._last_review_trace,
                                              vocals_quality=self._last_vocals_quality,
                                              lipsync_state=self._last_lipsync_state)
+        from autodub.media.final_mux_evidence import final_mux_evidence
+        if req.skip_video:
+            final_mux_measurement = final_mux_evidence(skip_video=True)
+        elif settings.video_speed < 0.999 or req.lipsync:
+            final_mux_measurement["status"] = "incomplete"
+            final_mux_measurement.setdefault("blockers", []).append(
+                "speed_retime_or_lipsync_timeline_unverified")
+        quality["final_mux_measurement"] = final_mux_measurement
+        from autodub.media.merge_evidence import same_merge_output
+        merge_evidence = state.get("merge_evidence")
+        if same_merge_output(merge_evidence, merged_audio_path, segments):
+            quality["merge_measurement"] = merge_evidence
         # Exit-code 0 is not proof that the output is usable. Keep this
         # evidence additive so existing quality-gate behavior remains stable.
         if dubbed_video_path and os.path.isfile(dubbed_video_path):
@@ -2177,7 +2194,8 @@ class DubPipeline:
     RENDER_MODE = "per_fragment_v1"
 
     def _ensure_render_mode(self, work_dir: str, seg_dir: str,
-                             target: TargetLang, voice: str | None) -> None:
+                             target: TargetLang, voice: str | None,
+                             segments: list[dict] | None = None) -> None:
         """Invalidate segment wavs cached under an older render scheme OR a
         different resolved voice (mini-spec V40 — resume with the wizard's
         voice changed used to silently mix old-voice cached clips with
@@ -2195,6 +2213,17 @@ class DubPipeline:
 
         resolved_voice = voice_catalog.resolve(self.settings, voice, target=target)
 
+        # Extend V40 while preserving legacy markers with unknown identity.
+        identity = {
+            "default": voice_catalog.synthesis_identity(self.settings, voice, target),
+            "segments": {
+                str(seg["id"]): voice_catalog.synthesis_identity(
+                    self.settings, str(seg.get("voice") or voice or "").strip(), target)
+                for seg in (segments or [])
+            },
+        }
+        identity_line = json.dumps(identity, sort_keys=True, ensure_ascii=False)
+        current_identity = None
         marker = os.path.join(seg_dir, ".render_mode")
         current_mode = None
         current_voice = None
@@ -2209,9 +2238,11 @@ class DubPipeline:
             # None nghĩa là "chưa biết", KHÔNG coi là đổi giọng để tránh xóa
             # oan cache của dự án tạo trước khi có field này.
             current_voice = lines[1].strip() if len(lines) > 1 else None
+            current_identity = lines[2] if len(lines) > 2 else None
 
         mode_changed = current_mode != self.RENDER_MODE
-        voice_changed = current_voice is not None and current_voice != resolved_voice
+        voice_changed = (current_identity != identity_line if current_identity is not None
+                         else current_voice is not None and current_voice != resolved_voice)
         has_wavs = any(f.endswith(".wav") for f in os.listdir(seg_dir))
         if has_wavs and (mode_changed or voice_changed):
             reason = (f"giọng đọc đổi ({current_voice} → {resolved_voice})"
@@ -2229,9 +2260,9 @@ class DubPipeline:
                                  "segments_timed")):
                     shutil.rmtree(data_path(work_dir, d), ignore_errors=True)
 
-        if mode_changed or current_voice != resolved_voice:
+        if mode_changed or current_voice != resolved_voice or current_identity != identity_line:
             with open(marker, "w", encoding="utf-8") as f:
-                f.write(f"{self.RENDER_MODE}\n{resolved_voice}")
+                f.write(f"{self.RENDER_MODE}\n{resolved_voice}\n{identity_line}")
 
     def _synthesize_segments(
         self, target: TargetLang, voice: str | None,
@@ -2556,7 +2587,15 @@ class DubPipeline:
             timing = timing_report
         else:
             timing = timing_report.to_dict()
-        by_id = {d.get("id"): d for d in timing.get("details", [])}
+        from autodub.timing_evidence import timing_evidence_complete
+        evidence = timing.get("measurement_evidence")
+        evidence = dict(evidence) if isinstance(evidence, dict) else {}
+        if not timing_evidence_complete(
+                timing, evidence, len(segments), [s.get("id") for s in segments]):
+            evidence["status"] = "incomplete" if evidence else "unknown"
+        details = timing.get("details")
+        by_id = {d.get("id"): d for d in details if isinstance(d, dict)} \
+            if isinstance(details, list) else {}
 
         per_segment: list[dict] = []
         over_budget = 0
@@ -2581,6 +2620,7 @@ class DubPipeline:
                 })
 
         return {
+            "measurement_evidence": {"timing": evidence},
             "summary": {
                 "segments_total": len(segments),
                 "segments_ok": len(segments) - len(per_segment),

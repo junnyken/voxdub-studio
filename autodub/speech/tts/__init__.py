@@ -33,15 +33,16 @@ class SynthCache:
     """
 
     def __init__(self):
-        self._cache: dict[str, Synthesizer] = {}
+        self._cache: dict[tuple[str, ...], Synthesizer] = {}
 
     def get(self, target: TargetLang, settings: Settings,
             voice: str | None = None) -> Synthesizer:
-        name = voice_catalog.resolve(settings, voice)
-        synth = self._cache.get(name)
+        name = voice_catalog.resolve(settings, voice, target=target)
+        key = voice_catalog.synthesis_identity(settings, name, target=target)
+        synth = self._cache.get(key)
         if synth is None:
             synth = get_synthesizer(target, settings, name)
-            self._cache[name] = synth
+            self._cache[key] = synth
         return synth
 
     def close(self) -> None:

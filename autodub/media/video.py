@@ -307,6 +307,7 @@ def merge_video(
     speed: float | None = None,
     fps: str | None = None,
     cancel_event=None,
+    final_evidence: dict | None = None,
 ) -> str:
     """Mux the dubbed audio into the video, optionally adding subtitles/blur.
 
@@ -339,6 +340,13 @@ def merge_video(
         raise ValueError(f"subtitle_mode={subtitle_mode!r} requires srt_path")
     if srt_path and subtitle_mode != "none" and not os.path.exists(srt_path):
         raise FileNotFoundError(f"Subtitle file not found: {srt_path}")
+
+    mux_inputs = None
+    if final_evidence is not None:
+        from autodub.media.final_mux_evidence import capture_inputs
+        final_evidence.clear()
+        final_evidence.update(status="incomplete", blockers=["mux_not_finished"])
+        mux_inputs = capture_inputs(video_path, audio_path)
 
     from autodub.media.subtitle import build_filter_complex
 
@@ -430,5 +438,9 @@ def merge_video(
     if result.returncode != 0:
         raise RuntimeError(f"FFmpeg merge failed: {result.stderr}")
 
+    if final_evidence is not None:
+        from autodub.media.final_mux_evidence import final_mux_evidence
+        final_evidence.update(final_mux_evidence(
+            output_path, inputs=mux_inputs, timeline_ambiguous=speed is not None))
     logger.info(f"Video merged: {output_path}")
     return output_path

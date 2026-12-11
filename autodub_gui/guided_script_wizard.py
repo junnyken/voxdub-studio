@@ -125,9 +125,16 @@ class GuidedScriptWizard(C.DraftForms, QWidget):
         self.next = self._button(row, 'Tiếp', lambda: self.navigate(1))
         self._button(row, 'Lưu bằng chứng', self.save_evidence)
         self._button(row, 'Mở bằng chứng', self.load_evidence)
+        from .flow_preview_copy import ENTRY
+        self._button(row, ENTRY, self.open_flow_preview)
         self._button(row, 'Lưu toàn bộ nháp', lambda: self.draft_io(False))
         self._button(row, 'Mở toàn bộ nháp', lambda: self.draft_io(True))
         layout.addLayout(row)
+
+    def open_flow_preview(self):
+        from .flow_preview_panel import FlowPreviewDialog
+        dialog = FlowPreviewDialog(self)
+        dialog.exec()
 
     def _page(self):
         body = QWidget()

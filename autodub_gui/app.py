@@ -554,13 +554,20 @@ class MainWindow(QMainWindow):
         trang = self._ensure_page(ROW_STORYBOARD)
         trang.dat_kich_ban(kich_ban)
 
-    def open_editor(self, work_dir: str) -> None:
+    def open_editor(self, work_dir: str, segment_id: int | str | None = None) -> None:
         """Mở một dự án trong Trình chỉnh sửa."""
         if not work_dir:
             return
         self.switch_page(ROW_EDITOR)
         editor = self._ensure_page(ROW_EDITOR)
-        editor.open_work_dir(work_dir)
+        loaded = editor.open_work_dir(work_dir)
+        if loaded is not True:
+            return
+        from pathlib import Path
+        if Path(editor._work_dir).resolve() != Path(work_dir).resolve():
+            return
+        if segment_id is not None:
+            editor.navigate_to_segment(segment_id)
         # Cập nhật launcher banner để hiện project đang mở
         launcher = self._page_widgets.get(ROW_EDITOR_LAUNCHER)
         if launcher and hasattr(launcher, "set_current_project"):

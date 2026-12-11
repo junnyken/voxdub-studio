@@ -11,6 +11,7 @@ còn câu đã sửa mà chưa đọc lại.
 from __future__ import annotations
 
 import os
+import math
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QUndoStack
@@ -198,9 +199,23 @@ class EditorPage(VoiceAndExportMixin, MusicSfxMixin, BasePage):
         self.banner = DirtyBanner()
         layout.addWidget(self.banner)
 
+        from autodub_gui.quality_copy import COPY
+        from autodub_gui.ui.buttons import GhostButton
+        self._review_segment_id = None
+        self.review_replay = GhostButton(COPY['replay'])
+        self.review_replay.setEnabled(False)
+        self.review_replay.setToolTip(COPY['missing'])
+        self.review_replay.clicked.connect(self._replay_review_selection)
+        layout.addWidget(self.review_replay)
+
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.player = VideoPlayer()
+        self.player.slider.sliderPressed.connect(self._invalidate_review_replay)
         self.player.position_changed.connect(self._on_position)
+        self.player.duration_changed.connect(self._refresh_review_replay)
+        if self.player.player is not None:
+            self.player.player.mediaStatusChanged.connect(self._refresh_review_replay)
+            self.player.player.errorOccurred.connect(self._refresh_review_replay)
         self.player.open_requested.connect(self._open_other_folder)
         self.splitter.addWidget(self.player)
         self.splitter.addWidget(self._build_panels())
@@ -209,7 +224,7 @@ class EditorPage(VoiceAndExportMixin, MusicSfxMixin, BasePage):
         layout.addWidget(self.splitter, 1)
 
         self.timeline = Timeline()
-        self.timeline.seek_requested.connect(self.player.seek)
+        self.timeline.seek_requested.connect(self._review_seek)
         self.timeline.segment_clicked.connect(self._on_timeline_click)
         self.timeline.segment_moved.connect(self._on_segment_moved)
         self.timeline.split_requested.connect(self._on_split_at)
@@ -353,27 +368,37 @@ class EditorPage(VoiceAndExportMixin, MusicSfxMixin, BasePage):
                 return
 
     # -- Mở dự án ------------------------------------------------------
-    def open_work_dir(self, work_dir: str) -> None:
-        """Nạp một dự án vào trình chỉnh sửa."""
+    def open_work_dir(self, work_dir: str) -> bool:
+        """Return True only after the requested project has loaded successfully."""
         from autodub.editor import EditorError, load_work_dir
         from autodub_gui.projects import load_project
 
+        if hasattr(self, 'review_replay'):
+            self._selection_end = None
+            self._review_segment_id = None
+            self.review_replay.setEnabled(False)
         if self._work_dir and self.has_unsaved_changes():
             if not confirm_discard(self, "Dự án đang mở"):
-                return
-        self._flush_edits()
-        self.player.release()
+                return False
         try:
-            self._state = load_work_dir(work_dir)
+            state = load_work_dir(work_dir)
+            project = load_project(work_dir)
         except EditorError as e:
             ConfirmDialog.show_error(
                 self, "Không mở được dự án này",
                 "Thư mục này chưa có bản dịch nên chưa chỉnh sửa được. Hãy "
                 "chạy lồng tiếng cho video trước, hoặc chọn một thư mục khác.",
                 detail=str(e))
-            return
+            return False
+        self._flush_edits()
+        self._selection_end = None
+        if hasattr(self, 'review_replay'):
+            self._review_segment_id = None
+            self.review_replay.setEnabled(False)
+        self.player.release()
+        self._state = state
         self._work_dir = work_dir
-        self._project = load_project(work_dir)
+        self._project = project
         self._segments = self._state.segments
         self._undo.clear()
         self._dirty_ids.clear()
@@ -382,6 +407,7 @@ class EditorPage(VoiceAndExportMixin, MusicSfxMixin, BasePage):
         self._pending_subs.clear()
         self._structural_edit = False
         self._apply_state()
+        return True
 
     def _apply_state(self) -> None:
         """Đổ dữ liệu vừa nạp lên toàn bộ giao diện."""
@@ -888,10 +914,105 @@ class EditorPage(VoiceAndExportMixin, MusicSfxMixin, BasePage):
             self.subtitles.highlight(int(segment.get("id", -1)))
 
     def _on_segment_selected(self, seg_id: int) -> None:
+        self.player.pause()
+        self._selection_end = None
+        self._review_segment_id = None
+        self.review_replay.setEnabled(False)
         self.timeline.set_selected(seg_id)
         segment = self._segment(seg_id)
         if segment is not None:
             self.player.seek(float(segment.get("start", 0.0)))
+
+    def _navigation_segment(self, segment_id: int | str) -> dict | None:
+        # Preserve identity types; "1" is not segment 1.
+        if type(segment_id) not in (int, str):
+            return None
+        matches = [s for s in self._segments
+                   if type(s.get("id")) is type(segment_id)
+                   and s.get("id") == segment_id]
+        return matches[0] if len(matches) == 1 else None
+
+    def navigate_to_segment(self, segment_id: int | str) -> bool:
+        """Select and seek a current visible segment without autoplay."""
+        segment = self._navigation_segment(segment_id)
+        if segment is None:
+            from autodub_gui.quality_copy import COPY
+            TOASTS.warn(COPY['target_missing'])
+            return False
+        # Resolve legacy row keys through actual filtered rows, not an ID cast.
+        index = next((i for i, s in enumerate(self.subtitles._filtered)
+                      if s is segment), None)
+        if index is None:
+            return False
+        item = self.subtitles.list.item(index)
+        if item is None:
+            return False
+        try:
+            start = float(segment["start"])
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return False
+        if not math.isfinite(start) or start < 0:
+            return False
+        self._selection_end = None
+        self.player.pause()
+        self._show_tab("subtitles")
+        self.subtitles.highlight(item.data(Qt.ItemDataRole.UserRole))
+        self.timeline.set_selected(segment_id)
+        self.player.seek(start)
+        self._review_segment_id = segment_id
+        if hasattr(self, 'review_replay'):
+            self.review_replay.setEnabled(self.replay_segment(segment_id, play=False))
+        return True
+
+    def _invalidate_review_replay(self) -> None:
+        self._selection_end = None
+        self._review_segment_id = None
+        self.review_replay.setEnabled(False)
+
+    def _refresh_review_replay(self, *_args) -> None:
+        ident = self._review_segment_id
+        self.review_replay.setEnabled(ident is not None and self.replay_segment(ident, play=False))
+        if not self.review_replay.isEnabled():
+            self._selection_end = None
+
+    def _review_seek(self, seconds: float) -> None:
+        self.player.pause()
+        self._selection_end = None
+        self._review_segment_id = None
+        self.review_replay.setEnabled(False)
+        self.player.seek(seconds)
+
+    def _replay_review_selection(self) -> None:
+        if self._review_segment_id is not None:
+            if not self.replay_segment(self._review_segment_id):
+                self.review_replay.setEnabled(False)
+
+    def replay_segment(self, segment_id: int | str, *, play: bool = True) -> bool:
+        """Replay exact bounds using only the media already loaded by the editor."""
+        segment = self._navigation_segment(segment_id)
+        if segment is None or self.player.player is None or not self.player.source_path():
+            return False
+        from PySide6.QtMultimedia import QMediaPlayer
+
+        media = self.player.player
+        if (media.error() != QMediaPlayer.Error.NoError
+                or media.mediaStatus() not in (
+                    QMediaPlayer.MediaStatus.LoadedMedia,
+                    QMediaPlayer.MediaStatus.BufferedMedia,
+                    QMediaPlayer.MediaStatus.EndOfMedia)):
+            return False
+        try:
+            start, end = float(segment["start"]), float(segment["end"])
+            duration = float(self.player.duration())
+        except (KeyError, TypeError, ValueError, OverflowError):
+            return False
+        if not all(math.isfinite(v) for v in (start, end, duration)):
+            return False
+        if not 0 <= start < end <= duration:
+            return False
+        if play:
+            self._play_selection(start, end)
+        return True
 
     def _jump_to_issue(self, seg_id: int) -> None:
         """Bấm một dòng trong báo cáo chất lượng — nhảy tới đúng câu đó."""
@@ -900,6 +1021,10 @@ class EditorPage(VoiceAndExportMixin, MusicSfxMixin, BasePage):
         self._on_segment_selected(seg_id)
 
     def _on_timeline_click(self, seg_id: int) -> None:
+        self.player.pause()
+        self._selection_end = None
+        self._review_segment_id = None
+        self.review_replay.setEnabled(False)
         self.timeline.set_selected(seg_id)
         segment = self._segment(seg_id)
         if segment is not None:

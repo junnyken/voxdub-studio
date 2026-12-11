@@ -305,3 +305,16 @@ def resolve(settings, name: str | None = None, target=None) -> str:
     from autodub.speech.tts.capcut_catalog import DEFAULT_CAPCUT_VOICE
 
     return DEFAULT_CAPCUT_VOICE
+
+
+def synthesis_identity(settings, name=None, target=None) -> tuple[str, ...]:
+    """Engine voice ID, independent of presentation labels; no provider calls."""
+    from autodub.speech.tts import capcut_catalog
+
+    resolved = resolve(settings, name, target=target)
+    lang = target.code if target is not None else capcut_catalog.LANG
+    entry = capcut_catalog.lookup(resolved, lang)
+    if entry is not None:
+        return (lang, "capcut", entry["voice_type"], entry["resource_id"])
+    # VieNeu passes the catalog name directly to its worker as the voice ID.
+    return (lang, "vieneu", resolved)

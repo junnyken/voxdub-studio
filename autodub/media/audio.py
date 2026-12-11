@@ -454,6 +454,8 @@ def merge_segments(
     background_path: str | None = None,
     background_gain_db: float = 0.0,
     duck_voice_db: float = 0.0,
+    *,
+    evidence: dict | None = None,
 ) -> str:
     """Mix per-segment dub audio onto a background track, block by block.
 
@@ -466,6 +468,10 @@ def merge_segments(
     đúng bấy nhiêu dB trong lúc có giọng đọc (ramp 120 ms hai mép) và hồi
     lại ở khoảng lặng — giọng luôn nổi trên nhạc mà không phải hạ nền cả bài.
 
+    ``evidence`` optionally receives actual resampled frame/write observations.
+    Completion covers PCM merge measurement only, never mux or quality certification.
+    Exceptions propagate as before and leave evidence incomplete.
+
     Streaming design: the background is normalised once by ffmpeg (rate,
     gain, duration) into a temp WAV on disk, then mixed with the segments in
     60-second blocks written straight to the output file. Peak RAM stays at
@@ -475,6 +481,11 @@ def merge_segments(
     import wave
 
     import numpy as np
+
+    measurement = None
+    if evidence is not None:
+        from autodub.media.merge_evidence import MergeMeasurement
+        measurement = MergeMeasurement(evidence, segments, output_path)
 
     total_ms = int(total_duration * 1000)
     rate = _MIN_MERGE_RATE
@@ -512,6 +523,9 @@ def merge_segments(
         logger.warning(f"Background not found: {background_path}; using silent base")
 
     total_frames = int(total_duration * rate)
+    if measurement:
+        evidence.update(sample_rate=rate, channels=ch,
+                        mix_start_frame=0, mix_end_frame=total_frames)
     block_frames = _MERGE_BLOCK_S * rate
 
     # Sort segments by start; the block loop walks this list with a window.
@@ -519,10 +533,14 @@ def merge_segments(
     for seg in segments:
         seg_file = seg_wav_path(segment_dir, seg["id"])
         if not os.path.exists(seg_file):
+            if measurement:
+                measurement.rows[id(seg)]["status"] = "missing_clip"
             logger.warning(f"Segment file not found: {seg_file}, skipping")
             continue
         dur = wav_duration_s(seg_file)
         if not dur:
+            if measurement:
+                measurement.rows[id(seg)]["status"] = "empty_or_unreadable_clip"
             continue
         seg_index.append((float(seg["start"]), float(seg["start"]) + dur, seg))
     seg_index.sort(key=lambda x: x[0])
@@ -573,16 +591,30 @@ def merge_segments(
                 cached = seg_cache.get(sid)
                 if cached is None:
                     seg_file = seg_wav_path(segment_dir, seg["id"])
+                    if measurement:
+                        measurement.rows[id(seg)]["status"] = "decode_failed"
                     arr = _decode_resampled(seg_file, rate, ch)
                     seg_cache[sid] = (arr, seg_end)
                 else:
                     arr = cached[0]
                 start_f = int(seg_start * rate)
+                if measurement:
+                    row = measurement.rows[id(seg)]
+                    previous_count = row["decoded_resampled_frames"]
+                    if previous_count is not None and previous_count != len(arr):
+                        measurement.unique = False
+                    row.update(decoded_resampled_frames=len(arr),
+                               placement_offset_frames=start_f)
                 gs = max(start_f, b0)
                 ge = min(start_f + len(arr), b1)
                 if ge <= gs:
                     continue
                 block[gs - b0:ge - b0] += arr[gs - start_f:ge - start_f]
+                if measurement:
+                    row["applied_ranges"].append(dict(
+                        mix_start_frame=gs, mix_end_frame=ge,
+                        source_start_frame=gs - start_f, source_end_frame=ge - start_f))
+                    row["mixed_frames"] += ge - gs
 
             out.writeframes(
                 np.clip(_soft_limit(block), -32768, 32767)
@@ -593,6 +625,9 @@ def merge_segments(
             bg_wave.close()
         if os.path.exists(bg_tmp):
             os.remove(bg_tmp)
+
+    if measurement:
+        measurement.finish(output_path, rate, ch, total_frames)
 
     if bg_wave is not None:
         gain_note = f" (gain {background_gain_db:+.1f} dB)" if background_gain_db else ""

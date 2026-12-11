@@ -85,6 +85,17 @@ jobs:
           python -m pytest -q tests/test_quick_template.py tests/test_quick_renderer.py tests/test_quick_template_project.py tests/test_quick_template_page.py tests/test_quick_packaged_smoke.py tests/test_quick_frozen_identity.py tests/test_template_packaging.py tests/test_quick_windows_workflow.py tests/test_quick_native_acceptance.py --junitxml=ci-quick/source-junit.xml 2>&1 | Tee-Object ci-quick/source-tests.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Integrated source regression (native Windows, not frozen or human acceptance)
+        timeout-minutes: 6
+        env:
+          QT_QPA_PLATFORM: windows
+        run: |
+          # Exact changed-feature allowlist: quality/timing/mux/voice and VG7
+          # preview/draft/TTS CLI + GUI + teardown. Fake child/PCM/catalog only;
+          # real ffmpeg fixtures use the tools provisioned above, never models.
+          python -m pytest -q tests/test_cli_strict_quality.py tests/test_quality_gate_strict.py tests/test_exception_queue.py tests/test_quality_exception_ui.py tests/test_editor_navigation_bridge.py tests/test_editor_real_playback.py tests/test_timing_measurement_evidence.py tests/test_merge_measurement.py tests/test_final_mux_evidence.py tests/test_resume_voice_identity.py tests/test_guided_script_flow.py tests/test_guided_script_flow_presentation.py tests/test_guided_script_flow_preview.py tests/test_cli_script_flow_preview.py tests/test_flow_preview_panel.py tests/test_guided_script_flow_draft.py tests/test_cli_script_flow_draft.py tests/test_flow_draft_adapter.py tests/test_flow_draft_panel.py tests/test_guided_script_flow_tts_fit.py tests/test_cli_script_flow_fit.py tests/test_flow_fit_controls.py tests/test_qapp_teardown.py --junitxml=ci-quick/integrated-source-junit.xml 2>&1 | Tee-Object ci-quick/integrated-source-tests.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Native source automated acceptance at three DPI scales (not human UAT)
         timeout-minutes: 11
         shell: python
