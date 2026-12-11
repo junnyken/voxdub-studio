@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import tempfile
 
 from autodub import guided_script_session as g
 from autodub.guided_script_flow import attest_flow_import
@@ -15,6 +16,46 @@ from autodub.guided_script_flow_preview import build_flow_preview
 from autodub.utils import save_json_atomic
 
 MAX_SOURCE_BYTES = 64 * 1024 * 1024
+
+
+def _review_inputs(inputs, target):
+    """Bounded byte snapshots plus directory identities for this handoff only."""
+    directories = {p for path in (*inputs, target) for p in path.parents}
+    identities = {}
+    for path in directories:
+        info = path.lstat()
+        if not stat.S_ISDIR(info.st_mode):
+            raise ValueError('handoff parent must be a real directory')
+        identities[path] = (info.st_dev, info.st_ino)
+    return identities, tuple(_read(path, MAX_SOURCE_BYTES if i == 2 else g.MAX_BYTES)
+                             for i, path in enumerate(inputs))
+
+
+def _publish_review(target, payload, revalidate):
+    """Publish complete bytes exclusively; unsupported hardlinks fail closed."""
+    fd, name = tempfile.mkstemp(prefix='.flow-review-', suffix='.json', dir=target.parent)
+    temporary = Path(name)
+    identity = os.fstat(fd)
+    try:
+        with os.fdopen(fd, 'w+b') as stream:
+            if stream.write(payload) != len(payload):
+                raise OSError('short review write')
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.seek(0)
+            if stream.read() != payload:
+                raise OSError('review readback mismatch')
+        revalidate()
+        os.link(temporary, target)
+    finally:
+        # Never unlink a different inode installed at our temporary pathname.
+        try:
+            current = temporary.lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            if (current.st_dev, current.st_ino) == (identity.st_dev, identity.st_ino):
+                temporary.unlink()
 
 
 def _read(path, cap):
@@ -94,12 +135,13 @@ def import_flow_preview(*, session, artifact, source, brief, output,
 
 def working_flow_draft(*, operation, session, attachment, source, brief, preview,
                        output, intent, draft=None, line_id=None, text=None,
-                       fill_content=False, voice=None, style=None, root=None, timeout_s=None):
+                       fill_content=False, voice=None, style=None, root=None, timeout_s=None,
+                       grounding=None, evidence_confirmation=None):
     """Local bounded draft caller; supplied parents are never re-attested."""
     import hashlib
     from .guided_script_flow_draft import create_flow_draft, edit_flow_draft, validate_flow_draft
 
-    if operation not in {'create', 'edit', 'validate', 'measure-fit'}:
+    if operation not in {'create', 'edit', 'validate', 'measure-fit', 'handoff-review'}:
         raise ValueError('unknown working draft operation')
     if intent != 'brand_rewrite':
         raise ValueError('explicit brand_rewrite intent required')
@@ -119,10 +161,22 @@ def working_flow_draft(*, operation, session, attachment, source, brief, preview
             raise ValueError('edit requires --line-id and --text')
     elif operation != 'measure-fit' and (line_id is not None or text is not None):
         raise ValueError('--line-id and --text are only allowed for edit')
+    if operation == 'handoff-review':
+        if grounding is None:
+            raise ValueError('handoff-review requires --grounding JSON with explicit refs and claims')
+    elif grounding is not None or evidence_confirmation is not None:
+        raise ValueError('review inputs are only allowed for handoff-review')
     paths = [session, attachment, source, brief, preview]
     if draft is not None:
         paths.append(draft)
+    if grounding is not None:
+        paths.append(grounding)
+    if evidence_confirmation is not None:
+        paths.append(evidence_confirmation)
     inputs, target = _output_paths(paths, output)
+    if operation == 'handoff-review' and target.exists():
+        raise ValueError('handoff-review requires a fresh output file')
+    snapshot = _review_inputs(inputs, target) if operation == 'handoff-review' else None
     session_path, attachment_path, source_path, brief_path, preview_path = inputs[:5]
     current = g.load_session(session_path.parent, session_path.name)
     imported = _object(attachment_path)
@@ -143,7 +197,13 @@ def working_flow_draft(*, operation, session, attachment, source, brief, preview
         result = create_flow_draft(*parents, **options)
     else:
         result = validate_flow_draft(_object(inputs[5]), *parents, **options)
-        if operation == 'measure-fit':
+        if operation == 'handoff-review':
+            from .guided_script_flow_draft import handoff_flow_review
+            result = handoff_flow_review(result, *parents, **options,
+                grounding=_object(Path(grounding)),
+                evidence_confirmation=(_object(Path(evidence_confirmation))
+                                       if evidence_confirmation is not None else None))
+        elif operation == 'measure-fit':
             from .guided_script_flow_tts_fit import probe_local_draft
             result = probe_local_draft(result, *parents, **options, line_id=line_id,
                                        voice=voice, style=style, root=root, timeout_s=timeout_s)
@@ -153,5 +213,16 @@ def working_flow_draft(*, operation, session, attachment, source, brief, preview
                 raise ValueError('unknown stable line ID')
             result = edit_flow_draft(result, *parents, **options, index=indices[0],
                                      text=text, expected_draft_hash=result['draft_hash'])
-    save_json_atomic(result, str(target))
+    if operation == 'handoff-review':
+        g._tree(result)
+        payload = g._json(result)
+        if len(payload) > g.MAX_BYTES:
+            raise ValueError('review output cap exceeded')
+        def revalidate():
+            _output_paths(paths, output)
+            if _review_inputs(inputs, target) != snapshot:
+                raise ValueError('handoff inputs or parents changed')
+        _publish_review(target, payload, revalidate)
+    else:
+        save_json_atomic(result, str(target))
     return result

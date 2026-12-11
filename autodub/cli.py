@@ -300,10 +300,13 @@ def _cmd_script_flow_draft(args: argparse.Namespace) -> int:
         result = working_flow_draft(**{key: getattr(args, key) for key in
             ('operation', 'session', 'attachment', 'source', 'brief', 'preview',
              'output', 'intent', 'draft', 'line_id', 'text', 'fill_content',
-             'voice', 'style', 'root', 'timeout_s')})
+             'voice', 'style', 'root', 'timeout_s', 'grounding', 'evidence_confirmation')})
     except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
         print(json.dumps({'status': 'failed', 'error': str(exc)}, ensure_ascii=False))
         return 2 if args.operation == 'measure-fit' else 1
+    if args.operation == 'handoff-review':
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result['status'] == 'ready_for_user_review' else 1
     if args.operation == 'measure-fit':
         print(json.dumps(result, ensure_ascii=False))
         return {'measured_fit': 0, 'measured_overrun': 3, 'not_evaluated': 1}[result['status']]
@@ -1007,10 +1010,12 @@ def build_parser() -> argparse.ArgumentParser:
     script_formula.set_defaults(func=_cmd_script_formula)
 
     flow_draft = sub.add_parser('script-flow-draft', help='Local editable draft; no approval/export')
-    flow_draft.add_argument('operation', choices=['create', 'edit', 'validate', 'measure-fit'])
+    flow_draft.add_argument('operation', choices=['create', 'edit', 'validate', 'measure-fit', 'handoff-review'])
     for flag in ('session', 'attachment', 'source', 'brief', 'preview', 'output'):
         flow_draft.add_argument('--' + flag, required=True)
     flow_draft.add_argument('--intent', required=True, choices=['brand_rewrite'])
+    flow_draft.add_argument('--grounding', help='handoff-review: explicit line-index refs/claims JSON')
+    flow_draft.add_argument('--evidence-confirmation', help='handoff-review: fresh human selections, reviewer, note, expected_session_hash JSON; never script approval')
     flow_draft.add_argument('--draft')
     flow_draft.add_argument('--line-id')
     flow_draft.add_argument('--text')

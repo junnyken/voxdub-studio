@@ -1,8 +1,9 @@
-"""Explicit editable flow sidecar, never a generator variant or review approval.
+"""Explicit editable flow sidecar and opt-in review handoff, never approval.
 
 Caller must validate against CURRENT independently held parents before displaying
 or editing. Hashes establish consistency, not authenticity. No persistence, GUI,
-source copying, evidence grounding or promotion into the approval path is added.
+source copying or automatic evidence grounding is added. Review handoff requires
+caller grounding and the existing independent session evidence confirmations.
 """
 import copy
 
@@ -112,3 +113,58 @@ def edit_flow_draft(draft, preview, session, attachment, brief, *, intent,
     return _apply(fresh, dict(index=index, text=text,
         duration_s=fresh['lines'][index]['duration_s'] if duration_s is None else duration_s,
         parent_hash=expected_draft_hash), brief)
+
+
+def handoff_flow_review(draft, preview, session, attachment, brief, *, intent,
+                        grounding, fill_content=False, evidence_confirmation=None):
+    """Explicit pure handoff to the existing review contract, never approval.
+
+    Grounding uses build_review's line indices, refs and claim inventory; no
+    reference is inferred from a beat or brief projection. Only independently
+    confirmed current session evidence is eligible. Invalid parents raise;
+    incomplete content/mapping returns blocked with no usable script candidate.
+    Source intervals remain budgets, not measured speech fit.
+    """
+    from .script_review import build_review
+
+    fresh = validate_flow_draft(draft, preview, session, attachment, brief,
+                                intent=intent, fill_content=fill_content)
+    reviewed_session = session
+    if evidence_confirmation is not None:
+        g._fields(evidence_confirmation, 'selections reviewer note expected_session_hash')
+        reviewed_session = g.confirm_records(session, **evidence_confirmation)
+    result = dict(status='blocked', script=None, report=None, approval=None,
+        active_approval=False, export_ready=False, verified=False, confirmed=False,
+        proof_status=fresh['proof_status'], reasons=copy.deepcopy(fresh['reasons']),
+        provenance=dict(draft_hash=fresh['draft_hash'], preview_hash=fresh['preview_hash'],
+            dependencies=copy.deepcopy(fresh['dependencies']),
+            lines=[dict(line_id=x['line_id'], trace=copy.deepcopy(x['trace']))
+                   for x in fresh['lines']]), errors=[])
+    errors = result['errors']
+    if not fresh['lines'] or fresh['content_required']:
+        errors.append('complete nonempty draft content required')
+    errors.extend(fresh['validation_errors'])
+    errors.extend(fresh['brief_validation']['errors'])
+    lines = []
+    for i, line in enumerate(fresh['lines']):
+        trace = line['trace']
+        if trace['generator_role'] is None:
+            errors.append(f'line {i}: unsupported role {line["role"]}; no review role mapping')
+        if line['duration_s'] > trace['end_s'] - trace['start_s']:
+            errors.append(f'line {i}: duration exceeds source interval budget')
+        lines.append(ScriptLine(trace['generator_role'], line['text'], line['duration_s']).to_dict())
+    if errors:
+        return result
+    script = dict(status='ready_for_review', requires_human_review=True, lines=lines)
+    # build_review owns the exact mapping/evidence/claim validation and lexical
+    # screening. Do not synthesize records or activate archived confirmations.
+    try:
+        report = build_review(script, brief, g.evidence_projection(reviewed_session), grounding)
+    except ValueError as exc:
+        errors.append(str(exc))
+        return result
+    result['report'] = report
+    errors.extend(report['errors'])
+    if report['status'] == 'ready_for_user_review':
+        result.update(status='ready_for_user_review', script=script)
+    return copy.deepcopy(result)
