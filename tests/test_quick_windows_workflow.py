@@ -138,6 +138,8 @@ def test_integrated_source_allowlist_native_and_failure_evidence():
     step = text.split('      - name: Integrated source regression ', 1)[1].split('      - name:', 1)[0]
     expected = {
         'tests/test_cli_script_flow_draft.py',
+        'tests/test_cli_script_flow_review.py',
+        'tests/test_guided_script_flow_review.py',
         'tests/test_cli_script_flow_fit.py',
         'tests/test_cli_script_flow_preview.py',
         'tests/test_cli_strict_quality.py',
