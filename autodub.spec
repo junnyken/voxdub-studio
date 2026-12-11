@@ -66,6 +66,7 @@ datas = [
 binaries = []
 hiddenimports = [
     "autodub_gui.tu_kiem_quick_template",
+    "autodub_gui.tu_kiem_integrated",
     # Import lười (trong thân hàm) — liệt kê rõ để không bị sót khi
     # PyInstaller đổi cách phân tích bytecode.
     "autodub.content.generator",       # pipeline.py step 8

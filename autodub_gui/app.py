@@ -26,6 +26,11 @@ def _smoke_stage(stage: str) -> None:
 
 _smoke_stage("app-import; smoke=" + repr(os.environ.get("AUTODUB_SMOKE")))
 
+# Explicit integrated diagnostic dispatches before normal GUI/config imports.
+if "--tu-kiem-integrated" in sys.argv[1:]:
+    from autodub_gui.tu_kiem_integrated import chay as _integrated_smoke
+    raise SystemExit(_integrated_smoke(sys.argv[1:]))
+
 # Offline packaged QUICK smoke must exit before GUI/config/model imports.
 if "--tu-kiem-quick-template" in sys.argv[1:]:
     from autodub_gui.tu_kiem_quick_template import chay as _quick_smoke
