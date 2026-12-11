@@ -71,27 +71,60 @@ def load(path):
                       parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite JSON')))
 
 
-def file_hash(root, name, budget):
-    # No traversal/scan: open only a declared path, refusing links at every hop.
-    path = root / name
+def _asset_stat(path):
     for parent in (*reversed(path.parents), path):
         info = parent.lstat()
         if stat.S_ISLNK(info.st_mode) or getattr(parent, 'is_junction', lambda: False)():
             raise ValueError('symlink/junction forbidden')
+    return info
+
+
+def _hash_metadata(info):
+    # Reading may update atime. Compare identity/content metadata at ns precision.
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns, info.st_nlink)
+
+
+def file_hash(root, name, budget):
+    # No traversal/scan: open only a declared path, refusing links at every hop.
+    path = root / name
+    initial = _asset_stat(path)
     fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
     with os.fdopen(fd, 'rb') as stream:
         before = os.fstat(stream.fileno())
         if not stat.S_ISREG(before.st_mode) or before.st_size > 256 * 1024 * 1024:
             raise ValueError('asset must be regular and <=256 MiB')
-        result = hashlib.sha256()
-        while chunk := stream.read(1024 * 1024):
-            budget[0] += len(chunk)
-            if budget[0] > 1024**3 or time.monotonic() > budget[1]:
-                raise ValueError('file budget exceeded (1 GiB / 60s)')
-            result.update(chunk)
-        if before != os.fstat(stream.fileno()) or before != path.stat():
-            raise ValueError('asset changed during hash')
-    return result.hexdigest()
+        def check_snapshot():
+            if (_hash_metadata(initial) != _hash_metadata(before) or
+                    _hash_metadata(before) != _hash_metadata(os.fstat(stream.fileno())) or
+                    _hash_metadata(before) != _hash_metadata(_asset_stat(path))):
+                raise ValueError('asset changed during hash')
+
+        def read_digest():
+            result = hashlib.sha256()
+            while True:
+                if budget[0] > 1024**3 or time.monotonic() > budget[1]:
+                    raise ValueError('file budget exceeded (1 GiB / 60s)')
+                chunk = stream.read(1024 * 1024)
+                budget[0] += len(chunk)
+                if budget[0] > 1024**3 or time.monotonic() > budget[1]:
+                    raise ValueError('file budget exceeded (1 GiB / 60s)')
+                if not chunk:
+                    return result.hexdigest()
+                result.update(chunk)
+
+        result = read_digest()
+        check_snapshot()
+        # Re-read the same opened file: timestamps can miss same-size writes.
+        # This cannot authenticate an adversary restoring content around both reads.
+        stream.seek(0)
+        check_snapshot()
+        verified = read_digest()
+        check_snapshot()
+        if result != verified:
+            raise ValueError('asset changed during hash (content mismatch)')
+    return result
+
 
 
 def validate(m, root=None, check_files=False):

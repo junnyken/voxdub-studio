@@ -3,9 +3,13 @@ import copy
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import tempfile
+import time
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('acceptance', Path(__file__).parents[1] / 'scripts/validate_vg7_acceptance.py')
 v = importlib.util.module_from_spec(spec)
@@ -43,6 +47,128 @@ class AcceptanceTests(unittest.TestCase):
     def test_complete_synthetic_rules_only(self):
         self.assertEqual(v.validate(self.m, self.root, True)['state'], 'ready')
         self.assertEqual(v.validate(self.m)['state'], 'pending')
+
+    def hash_asset(self):
+        return v.file_hash(self.root, 'synthetic.bin', [0, time.monotonic() + 60])
+
+    def test_atime_only_metadata_changes_are_allowed(self):
+        path = self.root / 'synthetic.bin'
+        before = path.stat()
+        fields = ('st_dev', 'st_ino', 'st_mode', 'st_size', 'st_mtime_ns',
+                  'st_ctime_ns', 'st_nlink', 'st_atime', 'st_atime_ns')
+        after = SimpleNamespace(**{k: getattr(before, k) for k in fields})
+        after.st_atime += 1
+        after.st_atime_ns += 10**9
+        with patch.object(v.os, 'fstat', side_effect=[before, after, after, after]):
+            self.assertEqual(self.hash_asset(), self.m['candidate']['zip']['sha256'])
+
+    def test_second_pass_detects_content_with_unchanged_metadata(self):
+        path = self.root / 'synthetic.bin'
+        path.write_bytes(b'original')
+        before = path.stat()
+        calls = 0
+
+        def snapshot(fd):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                path.write_bytes(b'modified')
+                os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+            return before
+
+        with patch.object(v.os, 'fstat', side_effect=snapshot), \
+                patch.object(v, '_asset_stat', return_value=before), \
+                patch.object(v.os, 'open', wraps=os.open) as opened:
+            with self.assertRaisesRegex(ValueError, 'content mismatch'):
+                self.hash_asset()
+            self.assertEqual(opened.call_count, 1)
+
+    def test_both_reads_charge_byte_budget(self):
+        size = (self.root / 'synthetic.bin').stat().st_size
+        budget = [0, time.monotonic() + 60]
+        v.file_hash(self.root, 'synthetic.bin', budget)
+        self.assertEqual(budget[0], 2 * size)
+        budget = [1024**3 - size, time.monotonic() + 60]
+        with self.assertRaisesRegex(ValueError, 'file budget exceeded'):
+            v.file_hash(self.root, 'synthetic.bin', budget)
+        self.assertEqual(budget[0], 1024**3 + size)
+
+    def test_second_read_charges_time_budget(self):
+        real_fstat = os.fstat
+        expired = False
+        calls = 0
+
+        def snapshot(fd):
+            nonlocal calls, expired
+            calls += 1
+            # Last snapshot before the second read.
+            if calls == 3:
+                expired = True
+            return real_fstat(fd)
+
+        with patch.object(v.os, 'fstat', side_effect=snapshot), \
+                patch.object(v.time, 'monotonic', side_effect=lambda: 61 if expired else 0):
+            with self.assertRaisesRegex(ValueError, 'file budget exceeded'):
+                v.file_hash(self.root, 'synthetic.bin', [0, 60])
+
+    def test_real_read_with_old_atime(self):
+        path = self.root / 'synthetic.bin'
+        os.utime(path, ns=(1, path.stat().st_mtime_ns))
+        self.assertEqual(self.hash_asset(), self.m['candidate']['zip']['sha256'])
+
+    def test_stable_metadata_changes_are_rejected(self):
+        before = (self.root / 'synthetic.bin').stat()
+        fields = ('st_dev', 'st_ino', 'st_mode', 'st_size', 'st_mtime_ns',
+                  'st_ctime_ns', 'st_nlink')
+        for field in fields:
+            with self.subTest(field=field):
+                after = SimpleNamespace(**{k: getattr(before, k) for k in fields})
+                setattr(after, field, getattr(after, field) + 1)
+                with patch.object(v.os, 'fstat', side_effect=[before, after]):
+                    with self.assertRaisesRegex(ValueError, 'changed during hash'):
+                        self.hash_asset()
+
+    def test_real_mutations_and_link_swaps_are_rejected(self):
+        path = self.root / 'synthetic.bin'
+        real_fstat = os.fstat
+        for mutation in ('replace', 'size', 'mtime', 'content', 'symlink', 'parent_link'):
+            with self.subTest(mutation=mutation):
+                directory = self.root / mutation
+                directory.mkdir()
+                asset = directory / 'synthetic.bin'
+                asset.write_bytes(b'original')
+                calls = 0
+
+                def mutate_after_read(fd):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 2:
+                        if mutation == 'replace':
+                            replacement = directory / 'replacement'
+                            replacement.write_bytes(b'original')
+                            replacement.replace(asset)
+                        elif mutation == 'size':
+                            asset.write_bytes(b'longer content')
+                        elif mutation == 'mtime':
+                            info = asset.stat()
+                            os.utime(asset, ns=(info.st_atime_ns, info.st_mtime_ns + 10**9))
+                        elif mutation == 'content':
+                            info = asset.stat()
+                            asset.write_bytes(b'modified')
+                            os.utime(asset, ns=(info.st_atime_ns, info.st_mtime_ns))
+                        elif mutation == 'symlink':
+                            target = directory / 'target'
+                            asset.rename(target)
+                            asset.symlink_to(target)
+                        else:
+                            target = self.root / 'moved'
+                            directory.rename(target)
+                            directory.symlink_to(target, target_is_directory=True)
+                    return real_fstat(fd)
+
+                with patch.object(v.os, 'fstat', side_effect=mutate_after_read):
+                    with self.assertRaisesRegex(ValueError, 'changed during hash|symlink/junction'):
+                        v.file_hash(directory, path.name, [0, time.monotonic() + 60])
 
     def test_pending_and_denominator(self):
         self.m['uat'][0]['status'] = 'notrun'
