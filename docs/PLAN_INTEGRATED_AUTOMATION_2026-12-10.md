@@ -199,6 +199,20 @@ Run [48695017142](https://github.com/junnyken/voxdub-studio/actions/runs/4869501
 
 Tính năng đã code và regression local/cross-stack/native-Windows-source đã kiểm. Còn acceptance riêng packaged integrated GUI/TTS model trên Windows, nghe/media thực và semantic sync/human UAT; Demucs opt-in thiếu engine/cache offline vẫn skip. Không tự tạo bằng chứng người thật hoặc gọi paid provider để đóng gate. Không merge nhánh vào main/release trong bước này.
 
+## Packaged integrated runtime và font đã kiểm — 11/12/2026
+
+Sau feature commit, bổ sung diagnostic `.exe` ở `c642cde`; run48700399944 success nhưng main xem ảnh thấy font toàn ô vuông, **không công nhận visual acceptance**. Đã sửa diagnostic bootstrap dùng Fusion/theme/font chuẩn và native Windows thay offscreen, kiểm glyph ASCII/Việt fail-closed; commit **3a7b3244ac4d7d36d4e79444a13e5f6731635cae**.
+
+Run [48701833976](https://github.com/junnyken/voxdub-studio/actions/runs/48701833976) success đúng SHA; main tải evidence16480979927 vào thư mục mới và parse isolated, không chạy code tải về:
+
+- Native integrated source **572pass/0skip**,56.625s; QUICK/source contract **218pass/1skip**,198.381s.
+- Actual `.exe` frozen integrated widget diagnostic **1pass**, `qt_platform=windows`, exit0,1.234s; draft edit1/readback/no_clobber true, stale/tamper/invalid blocked, caller shutdown true.
+- Main đã Read ảnh `SYNTHETIC-working.png`: chữ Việt/ASCII đọc được, không còn tofu. Đây là ảnh diagnostic tại trạng thái negative save/no-runtime; không phải kiểm đầy đủ table layout/native picker/UAT.
+- TTS model chưa cài trên runner: `not_evaluated`, không có duration và nút đo bị khóa; không giả speech success. Cancellation smoke dùng owned FFmpeg qua runner, không phải model/GUI-TTS cancellation packaged.
+- Candidate artifact `quick-windows-candidate-3a7b3244ac4d7d36d4e79444a13e5f6731635cae-1`,182898622bytes. Không publish Release/merge main/deploy.
+
+Gate tự động đóng gói đã có kết quả; còn native picker/integrated DPI đầy đủ, model TTS thật trên Windows, nghe bản dịch/giọng và semantic sync với media có quyền, human UAT. Không có cách hợp lệ đánh dấu các gate người thật là xong bằng smoke tổng hợp. Local Node884pass1skip/website79pass và Python4764pass17skip là checkpoint trước diagnostic-only commits, không nói là full suite rerun trên SHA cuối.
+
 ## Quyết định user đã chốt — 10/12/2026
 
 User đã trả lời trực tiếp bốn lựa chọn trong phiên, thay thế khuyến nghị ban đầu:
