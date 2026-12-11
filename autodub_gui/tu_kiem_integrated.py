@@ -48,11 +48,12 @@ def font_record(font, text=FONT_PROBE):
 
 def check_fonts(app, dialog, evidence):
     """Record effective widget fonts after polish; never certify visual quality."""
-    from PySide6.QtGui import QFontDatabase
     from PySide6.QtWidgets import QWidget, QLabel, QAbstractButton, QComboBox, QTextEdit, QTableWidget
-    families = sorted(QFontDatabase.families())
+    application = font_record(app.font())
+    # Observe the active font only; never enumerate the system font catalogue.
+    families = [application['resolved_family']] if application['resolved_family'] else []
     report = dict(families=families, family_count=len(families),
-                  application=font_record(app.font()), widgets=[],
+                  application=application, widgets=[],
                   visual_review='required: inspect SYNTHETIC-working.png; glyph checks are not visual acceptance')
     evidence['qt_fonts'] = report
     for widget in [dialog, *dialog.findChildren(QWidget)]:
