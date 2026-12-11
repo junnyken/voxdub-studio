@@ -67,7 +67,7 @@ class _VieNeuWorker:
 
     # --- lifecycle --------------------------------------------------------
 
-    def _pump_stdout(self, stream) -> None:
+    def _pump_stdout(self, stream, responses) -> None:
         """Persistent reader thread — pumps JSON lines into _resp_queue.
 
         Putting None signals that the stream closed (process died).
@@ -79,12 +79,12 @@ class _VieNeuWorker:
                 if not raw:
                     continue
                 if raw.lstrip().startswith("{"):
-                    self._resp_queue.put(raw)
+                    responses.put(raw)
                 # else: skip non-JSON diagnostic lines the worker may emit
         except (ValueError, OSError):
             pass
         finally:
-            self._resp_queue.put(None)   # sentinel: stream closed
+            responses.put(None)   # sentinel: stream closed
 
     def _start(self) -> None:
         settings = self._owner.settings
@@ -129,7 +129,7 @@ class _VieNeuWorker:
         threading.Thread(target=self._drain_stderr,
                          args=(self._proc.stderr,), daemon=True).start()
         threading.Thread(target=self._pump_stdout,
-                         args=(self._proc.stdout,), daemon=True,
+                         args=(self._proc.stdout, self._resp_queue), daemon=True,
                          name=f"vieneu-stdout-{self._idx}").start()
         ready = self._read_response(STARTUP_TIMEOUT)
         if not ready.get("ready"):
@@ -142,11 +142,16 @@ class _VieNeuWorker:
         logger.info(f"[worker {self._idx}] VieNeu worker ready")
 
     def ensure(self) -> None:
-        if self._proc is None or self._proc.poll() is not None:
-            # One model load at a time keeps peak RAM sane on small machines.
-            with self._owner._start_lock:
-                if self._proc is None or self._proc.poll() is not None:
+        # Popen existing does not mean ready: async warm-up may still own
+        # the handshake. Every caller must wait until _start consumes it.
+        # One model load at a time also keeps peak RAM sane.
+        with self._owner._start_lock:
+            if self._proc is None or self._proc.poll() is not None:
+                try:
                     self._start()
+                except Exception:
+                    self.close()
+                    raise
 
     def close(self) -> None:
         """Terminate the worker subprocess (idempotent)."""
@@ -159,6 +164,7 @@ class _VieNeuWorker:
                 p.wait(timeout=10)
         except Exception:  # đóng worker lúc dọn dẹp, đằng nào cũng kill ngay sau đó
             p.kill()
+            p.wait()
         finally:
             for s in (p.stdin, p.stdout, p.stderr):
                 if s is not None:
