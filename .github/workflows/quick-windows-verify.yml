@@ -291,7 +291,7 @@ jobs:
               status['elapsed_seconds'] = round(time.monotonic() - started, 3)
               (logs / 'smoke-status.json').write_text(json.dumps(status, indent=2), encoding='utf-8')
 
-      - name: Frozen integrated synthetic widget diagnostic (offscreen, not human UAT)
+      - name: Frozen integrated synthetic widget diagnostic (native Windows automated, not human UAT)
         timeout-minutes: 2
         run: |
           python scripts/verify_integrated_packaged.py --exe dist/VoxDub/VoxDub.exe --logs ci-quick

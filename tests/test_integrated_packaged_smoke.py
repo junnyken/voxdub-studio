@@ -146,3 +146,75 @@ def test_windows_build_dispatch_and_nonpublishing_workflow_contract():
     imports = [n.module for n in ast.walk(ast.parse(source)) if isinstance(n, ast.ImportFrom)]
     assert not any(n and (n.startswith('tests') or n.startswith('pytest')) for n in imports)
     assert 'socket.connect' in source and 'sys.addaudithook(offline)' in source
+
+
+def test_font_probe_records_actual_codepoints_and_rejects_missing(qapp):
+    from PySide6.QtGui import QFont
+    supported = smoke.font_record(QFont('Arial'), 'ASCII Tiếng Việt Đặng')
+    assert supported['ok'] and supported['raw_valid']
+    assert 'U+1EBF' in supported['codepoints']
+    missing = smoke.font_record(qapp.font(), 'A\U0010ffff')
+    assert not missing['ok']
+    assert 'U+10FFFF' in missing['missing']
+    assert 'U+10FFFF' in missing['raw_missing']
+
+
+def test_effective_label_font_failure_retains_screenshot_and_cleanup(tmp_path, qapp, monkeypatch):
+    from PySide6.QtWidgets import QLabel
+    from autodub_gui.flow_preview_panel import FlowPreviewDialog
+    original = FlowPreviewDialog.__init__
+    def invalid_label(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        self.layout().addWidget(QLabel('invalid glyph \U0010ffff', self))
+    monkeypatch.setattr(FlowPreviewDialog, '__init__', invalid_label)
+    evidence = {}
+    with pytest.raises(RuntimeError, match='Qt font glyph support missing'):
+        smoke.exercise(tmp_path, evidence)
+    assert evidence['stage'] == 'font_glyphs'
+    assert evidence['qt_fonts']['ok'] is False
+    assert any('U+10FFFF' in w['missing'] for w in evidence['qt_fonts']['widgets'])
+    assert evidence['screenshots'] and (tmp_path / 'SYNTHETIC-working.png').is_file()
+    assert evidence['caller_shutdown']
+    assert not any(w.isVisible() for w in qapp.topLevelWidgets())
+
+
+def test_native_caller_and_font_gate_contract():
+    source = (ROOT / 'scripts/verify_integrated_packaged.py').read_text()
+    assert "QT_QPA_PLATFORM='windows'" in source
+    assert "result['qt_platform'] == 'windows'" in source
+    assert "result['qt_fonts']" in source
+    assert "assert not record['missing']" in source
+    assert 'pytest' not in source
+
+
+@pytest.mark.parametrize('font_evidence', [None,
+    dict(ok=False, family_count=0, families=[], widgets=[]),
+    dict(ok=True, family_count=1, families=['Fake'], widgets=[dict(ok=True)],
+         application=dict(ok=True, raw_valid=True, resolved_family='Fake', raw_family='Fake',
+                          codepoints=['U+0041'], missing=['U+0041']))])
+def test_caller_rejects_green_result_with_missing_or_invalid_font_evidence(tmp_path, monkeypatch, font_evidence):
+    module = runner()
+    exe = tmp_path / 'candidate.exe'
+    exe.write_bytes(b'not executed')
+    def launch(argv, **kwargs):
+        assert kwargs['env']['QT_QPA_PLATFORM'] == 'windows'
+        assert '--tu-kiem-integrated' in argv
+        evidence = tmp_path / 'integrated-packaged-evidence'
+        evidence.mkdir()
+        result = dict(ok=True, frozen=True, platform='win32', executable=str(exe),
+                      stage='complete', exit_code=0, evidence_kind='integrated-packaged-widget-diagnostic',
+                      synthetic=True, speech_status='not_evaluated', human_uat_verified=False,
+                      caller_shutdown=True, qt_platform='windows')
+        if font_evidence is not None:
+            result['qt_fonts'] = font_evidence
+        (evidence / 'result.json').write_text(json.dumps(result))
+        class Finished:
+            pid = 123
+            def wait(self, timeout): return 0
+            def poll(self): return 0
+        return Finished()
+    monkeypatch.setattr(module.subprocess, 'Popen', launch)
+    assert module.run(exe, tmp_path) == 1
+    status = json.loads((tmp_path / 'integrated-process-status.json').read_text())
+    assert status['exit_code'] == 0 and status['ok'] is False
+    assert ET.parse(tmp_path / 'integrated-packaged-junit.xml').getroot().attrib['failures'] == '1'

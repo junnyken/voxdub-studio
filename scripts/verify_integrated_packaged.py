@@ -18,7 +18,7 @@ def run(exe, logs, timeout=75):
         if evidence.exists():
             raise RuntimeError('Evidence directory must be NEW')
         env = os.environ.copy()
-        env.update(QT_QPA_PLATFORM='offscreen', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1',
+        env.update(QT_QPA_PLATFORM='windows', HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1',
                    AUTODUB_SMOKE='1', AUTODUB_SMOKE_TRACE=str(logs / 'integrated-trace.log'))
         with (logs / 'integrated-stdout.log').open('xb') as out, (logs / 'integrated-stderr.log').open('xb') as err:
             proc = subprocess.Popen([str(exe), '--tu-kiem-integrated', '--bang-chung', str(evidence)],
@@ -38,7 +38,14 @@ def run(exe, logs, timeout=75):
         assert result['evidence_kind'] == 'integrated-packaged-widget-diagnostic'
         assert result['synthetic'] is True and result['speech_status'] == 'not_evaluated'
         assert result['human_uat_verified'] is False and result['caller_shutdown'] is True
-        assert result['qt_platform'] == 'offscreen'
+        assert result['qt_platform'] == 'windows'
+        fonts = result['qt_fonts']
+        assert fonts['ok'] is True and fonts['family_count'] == len(fonts['families']) > 0
+        assert fonts['widgets']
+        for record in [fonts['application'], *fonts['widgets']]:
+            assert record['ok'] is True and record['raw_valid'] is True
+            assert record['resolved_family'] and record['raw_family'] and record['codepoints']
+            assert not record['missing']
         assert result['draft']['readback'] and result['draft']['no_clobber']
         assert all(result['negative_blocks'][key] for key in ('invalid', 'stale', 'tamper'))
         assert result['fit']['report']['status'] == 'not_evaluated'
@@ -65,7 +72,7 @@ def run(exe, logs, timeout=75):
         (logs / 'integrated-process-status.json').write_text(json.dumps(status, indent=2), encoding='utf-8')
         suite = ET.Element('testsuite', name='frozen-integrated-synthetic-diagnostic', tests='1',
                            failures='0' if status['ok'] else '1')
-        case = ET.SubElement(suite, 'testcase', name='actual-exe-offscreen-widgets', time=str(status['elapsed_seconds']))
+        case = ET.SubElement(suite, 'testcase', name='actual-exe-windows-automated-widgets', time=str(status['elapsed_seconds']))
         if not status['ok']:
             ET.SubElement(case, 'failure', message=status.get('error', 'cleanup failed')).text = json.dumps(status)
         ET.SubElement(case, 'system-out').text = 'SYNTHETIC FIXTURE; no human UAT or speech success'

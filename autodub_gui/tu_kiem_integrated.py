@@ -23,6 +23,59 @@ FLAG = '--tu-kiem-integrated'
 LABEL = 'SYNTHETIC FIXTURE — diagnostic only, not source analysis or speech'
 
 
+# Include every precomposed Vietnamese letter, plus printable ASCII. Probe the
+# actual codepoints, not QFontDatabase's coarse writing-system declaration.
+FONT_PROBE = (''.join(chr(c) for c in range(33, 127)) +
+              'ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯư' +
+              ''.join(chr(c) for c in range(0x1EA0, 0x1EFA)))
+
+
+def font_record(font, text=FONT_PROBE):
+    from PySide6.QtGui import QFontInfo, QFontMetrics, QRawFont
+    raw = QRawFont.fromFont(font)
+    metrics = QFontMetrics(font)
+    points = sorted({ord(c) for c in text if not c.isspace()})
+    missing = [f'U+{c:04X}' for c in points if not metrics.inFontUcs4(c)]
+    raw_missing = [f'U+{c:04X}' for c in points if not raw.supportsCharacter(c)]
+    return dict(requested_family=font.family(), resolved_family=QFontInfo(font).family(),
+                raw_family=raw.familyName(), raw_valid=raw.isValid(),
+                codepoints=[f'U+{c:04X}' for c in points], missing=missing,
+                raw_missing=raw_missing,
+                # QRawFont describes the primary face only; Qt may legitimately
+                # resolve Vietnamese through fallback. Metrics checks that path.
+                ok=raw.isValid() and bool(points) and not missing)
+
+
+def check_fonts(app, dialog, evidence):
+    """Record effective widget fonts after polish; never certify visual quality."""
+    from PySide6.QtGui import QFontDatabase
+    from PySide6.QtWidgets import QWidget, QLabel, QAbstractButton, QComboBox, QTextEdit, QTableWidget
+    families = sorted(QFontDatabase.families())
+    report = dict(families=families, family_count=len(families),
+                  application=font_record(app.font()), widgets=[],
+                  visual_review='required: inspect SYNTHETIC-working.png; glyph checks are not visual acceptance')
+    evidence['qt_fonts'] = report
+    for widget in [dialog, *dialog.findChildren(QWidget)]:
+        if not widget.isVisible():
+            continue
+        text = ''
+        if isinstance(widget, (QLabel, QAbstractButton)):
+            text = widget.text()
+        elif isinstance(widget, QComboBox):
+            text = widget.currentText()
+        elif isinstance(widget, QTextEdit):
+            text = widget.toPlainText()
+        elif isinstance(widget, QTableWidget):
+            items = [widget.item(r, c) for r in range(widget.rowCount()) for c in range(widget.columnCount())]
+            items += [widget.horizontalHeaderItem(c) for c in range(widget.columnCount())]
+            text = ''.join(item.text() for item in items if item is not None)
+        entry = font_record(widget.font(), FONT_PROBE + text)
+        entry.update(widget_type=type(widget).__name__, object_name=widget.objectName(), text=text)
+        report['widgets'].append(entry)
+    report['ok'] = bool(families) and report['application']['ok'] and bool(report['widgets']) and all(w['ok'] for w in report['widgets'])
+    require(report['ok'], 'Qt font glyph support missing; inspect qt_fonts and screenshot')
+
+
 def exercise(root, evidence):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication, QFileDialog, QLabel
@@ -38,8 +91,16 @@ def exercise(root, evidence):
                     speech_status='not_evaluated', gui_interaction='automated widget handlers',
                     cancellation_scope='direct existing runner, not GUI TTS/model cancellation')
     app = QApplication.instance() or QApplication([])
+    # Match normal app bootstrap without importing app/settings/providers.
+    from . import theme
+    from .fonts import load_app_fonts
+    app.setStyle('Fusion')
+    app.setStyleSheet(theme.STYLESHEET)
+    evidence['app_fonts_loaded'] = load_app_fonts()
     app.setQuitOnLastWindowClosed(False)
     evidence['qt_platform'] = app.platformName()
+    if getattr(sys, 'frozen', False):
+        require(app.platformName() == 'windows', 'Frozen screenshot requires native Windows Qt platform')
     # Real local bytes; deliberately not a video or an ASR/model result.
     media = b'SYNTHETIC FIXTURE: not video analysis'
     (root / 'source.bin').write_bytes(media)
@@ -125,6 +186,9 @@ def exercise(root, evidence):
                                    measure_enabled=dialog.fit_measure.isEnabled())
             require(dialog.grab().save(str(root / 'SYNTHETIC-working.png')), 'Screenshot failed')
             evidence['screenshots'] = [file_record(root / 'SYNTHETIC-working.png')]
+            # Retain the screenshot even on failure, including tofu evidence.
+            evidence['stage'] = 'font_glyphs'
+            check_fonts(app, dialog, evidence)
             evidence['negative_blocks'] = {}
             for case in ('tamper', 'stale', 'invalid'):
                 if case == 'tamper':
