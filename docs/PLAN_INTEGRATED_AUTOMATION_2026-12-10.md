@@ -185,6 +185,20 @@ Boundary dữ liệu: local mặc định không gửi media; cloud flow/script 
 - Còn corpus/nghe/UAT, xác minh semantic sync, quyết định acceptance cho đoạn nén dựa trên số đo, và điều phối ngoại lệ mở rộng theo plan. Chưa gọi provider, deploy hoặc phát hành; các thay đổi chưa commit.
 - Các sửa đổi chưa commit; `docs/TEST_LOG.md` và release status có thay đổi sẵn từ trước, không ghi đè.
 
+## Windows candidate đã kiểm — 11/12/2026
+
+User đã cho phép commit/push nhánh kiểm và dispatch nonpublishing workflow; không cấp quyền tạo Release/tag/deploy. Feature commit **73106d2b4edc7170b82a6909c830456693a45183**, nhánh `verify/voidmix-integrated-20261211`. Chỉ70file scoped; giữ ngoài commit `docs/TEST_LOG.md`, `docs/RELEASE_3.17.23_STATUS.md`, `:memory:.ses`.
+
+Run [48695017142](https://github.com/junnyken/voxdub-studio/actions/runs/48695017142) **success** đúng feature SHA. Main tải evidence và đọc XML/JSON:
+
+- Integrated native Windows source: **572 passed, 0 skipped, 0 errors/failures**, 47.333s.
+- QUICK source: **200 passed, 1 skipped**, 137.947s.
+- QUICK source automated acceptance DPI100/150/200%: status passed từng scale, không có errors; đây không phải DPI acceptance riêng toàn bộ VG7 editor mới.
+- Build actual candidate đạt; frozen QUICK smoke `ok=true`, exit0, không timeout,19.36s;3profile có runtime artifact/negative checks. `human_review=false`, `human_listening=false`, `windows_uat_verified=false`, không diễn giải thành human acceptance.
+- Candidate artifact `quick-windows-candidate-73106d2b4edc7170b82a6909c830456693a45183-1`,182884140bytes, nằm trong run; chưa publish Release. Evidence artifact16479945077 đã đọc tại `/tmp/voidmix-win-evidence-48695017142` (untrusted download chỉ parse bằng Python isolated, không chạy file tải về).
+
+Tính năng đã code và regression local/cross-stack/native-Windows-source đã kiểm. Còn acceptance riêng packaged integrated GUI/TTS model trên Windows, nghe/media thực và semantic sync/human UAT; Demucs opt-in thiếu engine/cache offline vẫn skip. Không tự tạo bằng chứng người thật hoặc gọi paid provider để đóng gate. Không merge nhánh vào main/release trong bước này.
+
 ## Quyết định user đã chốt — 10/12/2026
 
 User đã trả lời trực tiếp bốn lựa chọn trong phiên, thay thế khuyến nghị ban đầu:
