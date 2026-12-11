@@ -158,20 +158,67 @@ def test_input_mutation_before_publish(review_cli, monkeypatch, name):
     assert not list(root.glob('.flow-review-*'))
 
 
-def test_parent_symlink_swap_before_publish(review_cli, monkeypatch):
+@pytest.mark.parametrize('denied_transition', [None, 'rename', 'symlink'])
+def test_parent_symlink_swap_before_publish(review_cli, monkeypatch, denied_transition):
     from autodub import guided_script_flow_cli as cli
     root, run = review_cli
     moved = root.with_name(root.name + '-moved')
     original = cli.os.fsync
+    renamed = linked = attempted = False
+    denied = None
     def swap(fd):
+        nonlocal renamed, linked, attempted, denied
         original(fd)
-        root.rename(moved)
-        root.symlink_to(moved, target_is_directory=True)
+        attempted = True
+        try:
+            if denied_transition == 'rename':
+                raise PermissionError('injected rename denial')
+            root.rename(moved)
+            renamed = True
+            if denied_transition == 'symlink':
+                raise PermissionError('injected symlink denial')
+            root.symlink_to(moved, target_is_directory=True)
+            linked = True
+        except PermissionError as exc:
+            denied = exc
+            raise
     monkeypatch.setattr(cli.os, 'fsync', swap)
     try:
         assert run() == 1
-        assert not (moved / 'review.json').exists()
-        assert not list(moved.glob('.flow-review-*'))
+        assert attempted
+        if denied_transition is None and cli.os.name != 'nt':
+            # POSIX must still exercise the real symlink replacement.
+            assert renamed and linked
+        if denied is None:
+            assert renamed and linked
+        else:
+            assert denied_transition is not None or cli.os.name == 'nt'
+        actual_root = moved if renamed else root
+        assert not (actual_root / 'review.json').exists()
+        assert not list(actual_root.glob('.flow-review-*'))
     finally:
-        root.unlink()
-        moved.rename(root)
+        if linked:
+            root.unlink()
+        if renamed:
+            moved.rename(root)
+
+
+def test_parent_identity_change_before_publish(review_cli, monkeypatch, capsys):
+    from autodub import guided_script_flow_cli as cli
+    root, run = review_cli
+    original = cli._review_inputs
+    calls = 0
+    def changed_identity(inputs, target):
+        nonlocal calls
+        identities, payloads = original(inputs, target)
+        calls += 1
+        if calls == 2:
+            device, inode = identities[root]
+            identities[root] = (device, inode + 1)
+        return identities, payloads
+    monkeypatch.setattr(cli, '_review_inputs', changed_identity)
+    assert run() == 1
+    assert calls == 2
+    assert 'handoff inputs or parents changed' in capsys.readouterr().out
+    assert not (root / 'review.json').exists()
+    assert not list(root.glob('.flow-review-*'))

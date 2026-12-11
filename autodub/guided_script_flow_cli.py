@@ -4,6 +4,7 @@ The bytes-only attestation API is intentionally capped here at 64 MiB of media
 (plus one sentinel byte); JSON inputs are capped at the session's 5 MiB limit.
 Larger media needs a future streaming contract, not a caller-supplied digest.
 """
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -33,29 +34,39 @@ def _review_inputs(inputs, target):
 
 def _publish_review(target, payload, revalidate):
     """Publish complete bytes exclusively; unsupported hardlinks fail closed."""
-    fd, name = tempfile.mkstemp(prefix='.flow-review-', suffix='.json', dir=target.parent)
-    temporary = Path(name)
-    identity = os.fstat(fd)
-    try:
-        with os.fdopen(fd, 'w+b') as stream:
-            if stream.write(payload) != len(payload):
-                raise OSError('short review write')
-            stream.flush()
-            os.fsync(stream.fileno())
-            stream.seek(0)
-            if stream.read() != payload:
-                raise OSError('review readback mismatch')
-        revalidate()
-        os.link(temporary, target)
-    finally:
-        # Never unlink a different inode installed at our temporary pathname.
+    with ExitStack() as cleanup:
+        parent_fd = None
+        if os.stat in os.supports_dir_fd and os.unlink in os.supports_dir_fd:
+            # Keep cleanup anchored even if the directory is moved without a link.
+            parent_fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+            cleanup.callback(os.close, parent_fd)
+        fd, name = tempfile.mkstemp(prefix='.flow-review-', suffix='.json', dir=target.parent)
+        temporary = Path(name)
+        identity = os.fstat(fd)
         try:
-            current = temporary.lstat()
-        except FileNotFoundError:
-            pass
-        else:
-            if (current.st_dev, current.st_ino) == (identity.st_dev, identity.st_ino):
-                temporary.unlink()
+            with os.fdopen(fd, 'w+b') as stream:
+                if stream.write(payload) != len(payload):
+                    raise OSError('short review write')
+                stream.flush()
+                os.fsync(stream.fileno())
+                stream.seek(0)
+                if stream.read() != payload:
+                    raise OSError('review readback mismatch')
+            revalidate()
+            os.link(temporary, target)
+        finally:
+            # Never unlink a different inode installed at our temporary pathname.
+            try:
+                current = (os.stat(temporary.name, dir_fd=parent_fd, follow_symlinks=False)
+                           if parent_fd is not None else temporary.lstat())
+            except FileNotFoundError:
+                pass
+            else:
+                if (current.st_dev, current.st_ino) == (identity.st_dev, identity.st_ino):
+                    if parent_fd is not None:
+                        os.unlink(temporary.name, dir_fd=parent_fd)
+                    else:
+                        temporary.unlink()
 
 
 def _read(path, cap):
